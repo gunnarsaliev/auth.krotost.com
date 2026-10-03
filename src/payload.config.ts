@@ -7,6 +7,8 @@ import sharp from 'sharp'
 
 import { Users } from './collections/Users'
 import { Media } from './collections/Media'
+import { exchangeEndpoint } from './endpoints/exchange'
+import { getAllowedOrigins } from './utilities/allowedOrigins'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -31,4 +33,7 @@ export default buildConfig({
   }),
   sharp,
   plugins: [],
+  endpoints: [exchangeEndpoint],
+  cors: getAllowedOrigins(),
+  csrf: getAllowedOrigins(),
 })
