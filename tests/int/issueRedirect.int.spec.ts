@@ -1,0 +1,70 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+
+import { issueRedirect } from '@/utilities/issueRedirect'
+import { verifyCentralToken } from '@/utilities/jwt'
+import { consumeOtt } from '@/utilities/ottStore'
+
+const user = { id: 42, email: 'person@example.com', roles: ['user' as const] }
+
+beforeEach(() => {
+  vi.stubEnv('CENTRAL_AUTH_SECRET', 'test-central-auth-secret-value-with-enough-entropy')
+  for (const name of [
+    'UPSTASH_REDIS_REST_URL',
+    'UPSTASH_REDIS_REST_TOKEN',
+    'KV_REST_API_URL',
+    'KV_REST_API_TOKEN',
+  ]) {
+    vi.stubEnv(name, '')
+  }
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+describe('issueRedirect', () => {
+  it('appends an ott_ token to the redirect URL', async () => {
+    const target = new URL(
+      await issueRedirect(user, 'https://app-one-eta-three.vercel.app/callback'),
+    )
+
+    expect(target.origin + target.pathname).toBe('https://app-one-eta-three.vercel.app/callback')
+    expect(target.searchParams.get('token')).toMatch(/^ott_/)
+  })
+
+  it('keeps existing query parameters', async () => {
+    const target = new URL(
+      await issueRedirect(user, 'https://app-one-eta-three.vercel.app/callback?next=%2Fdashboard'),
+    )
+
+    expect(target.searchParams.get('next')).toBe('/dashboard')
+    expect(target.searchParams.get('token')).toMatch(/^ott_/)
+  })
+
+  it('replaces a token parameter already present on the redirect', async () => {
+    const target = new URL(
+      await issueRedirect(user, 'https://app-one-eta-three.vercel.app/callback?token=attacker'),
+    )
+
+    expect(target.searchParams.getAll('token')).toHaveLength(1)
+    expect(target.searchParams.get('token')).toMatch(/^ott_/)
+  })
+
+  it('stores a central JWT for the user that can be exchanged exactly once', async () => {
+    const target = new URL(
+      await issueRedirect(user, 'https://app-one-eta-three.vercel.app/callback'),
+    )
+    const token = target.searchParams.get('token') as string
+
+    const consumed = await consumeOtt(token)
+
+    expect(consumed?.userId).toBe(42)
+    expect(verifyCentralToken(consumed?.centralJwt as string)).toMatchObject({
+      id: 42,
+      email: 'person@example.com',
+      roles: ['user'],
+      iss: 'auth.krotost.com',
+    })
+    expect(await consumeOtt(token)).toBeNull()
+  })
+})

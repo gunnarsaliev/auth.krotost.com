@@ -2,7 +2,7 @@
 
 - **Date:** 2026-10-03
 - **Scope:** Central Auth Hub (`auth.krotost.com`) only. The app-one `/callback` and logout changes, and the Resource API (Phase 2), get their own specs in their own repos.
-- **Status:** Approved in conversation, awaiting written-spec review.
+- **Status:** Approved and implemented.
 
 ## Goal
 

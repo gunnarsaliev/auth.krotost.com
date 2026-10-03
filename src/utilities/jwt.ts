@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken'
 const ISSUER = 'auth.krotost.com'
 
 export interface CentralJwtPayload {
-  id: string
+  id: number | string
   email: string
   roles: string[]
   iss: string
@@ -12,7 +12,7 @@ export interface CentralJwtPayload {
 }
 
 export interface SignCentralTokenInput {
-  id: string
+  id: number | string
   email: string
   roles: string[]
 }

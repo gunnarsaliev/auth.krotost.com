@@ -1,7 +1,7 @@
 import type { Endpoint, PayloadRequest } from 'payload'
 import { headersWithCors } from 'payload'
 
-import { consumeOtt } from '@/utilities/ottStore'
+import { consumeOtt, type OttPayload } from '@/utilities/ottStore'
 
 function invalidTokenResponse(req: PayloadRequest): Response {
   return Response.json(
@@ -21,7 +21,16 @@ export const exchangeEndpoint: Endpoint = {
       return invalidTokenResponse(req)
     }
 
-    const consumed = consumeOtt(token)
+    let consumed: OttPayload | null
+    try {
+      consumed = await consumeOtt(token)
+    } catch (error) {
+      req.payload?.logger?.error({ err: error, msg: 'OTT store unavailable during exchange' })
+      return Response.json(
+        { success: false, error: 'Exchange unavailable' },
+        { status: 500, headers: headersWithCors({ headers: new Headers(), req }) },
+      )
+    }
 
     if (!consumed) {
       return invalidTokenResponse(req)

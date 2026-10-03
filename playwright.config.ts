@@ -1,10 +1,12 @@
 import { defineConfig, devices } from '@playwright/test'
 
+import { loadTestEnv } from './tests/helpers/testEnv'
+
 /**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
+ * Load .env.test (never the production database or Redis).
+ * The dev server below gets these values explicitly; process env wins over .env.local in Next.js.
  */
-import 'dotenv/config'
+loadTestEnv()
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -35,7 +37,18 @@ export default defineConfig({
   ],
   webServer: {
     command: 'pnpm dev',
-    reuseExistingServer: true,
+    // Never reuse a running dev server: it would be connected to the .env.local database.
+    reuseExistingServer: false,
     url: 'http://localhost:3000',
+    env: {
+      DATABASE_URL: process.env.DATABASE_URL ?? '',
+      PAYLOAD_SECRET: process.env.PAYLOAD_SECRET ?? '',
+      CENTRAL_AUTH_SECRET: process.env.CENTRAL_AUTH_SECRET ?? '',
+      ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS ?? 'https://app-one-eta-three.vercel.app',
+      KV_REST_API_URL: '',
+      KV_REST_API_TOKEN: '',
+      UPSTASH_REDIS_REST_URL: '',
+      UPSTASH_REDIS_REST_TOKEN: '',
+    },
   },
 })
