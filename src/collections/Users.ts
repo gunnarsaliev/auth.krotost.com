@@ -1,4 +1,8 @@
-import type { CollectionBeforeChangeHook, CollectionConfig } from 'payload'
+import type {
+  CollectionBeforeChangeHook,
+  CollectionBeforeDeleteHook,
+  CollectionConfig,
+} from 'payload'
 
 import { adminOnly, selfOrAdmin } from '@/access/roles'
 import { INVALID_USERNAME, isValidUsername } from '@/utilities/username'
@@ -11,6 +15,14 @@ const firstAccountIsAdmin: CollectionBeforeChangeHook = async ({ data, operation
   const { totalDocs } = await req.payload.count({ collection: 'users', req })
 
   return totalDocs === 0 ? { ...data, roles: ['admin'] } : data
+}
+
+const removePermissions: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  await req.payload.delete({
+    collection: 'app-permissions',
+    where: { user: { equals: id } },
+    req,
+  })
 }
 
 export const Users: CollectionConfig = {
@@ -32,6 +44,7 @@ export const Users: CollectionConfig = {
   },
   hooks: {
     beforeChange: [firstAccountIsAdmin],
+    beforeDelete: [removePermissions],
   },
   fields: [
     // Email added by default
