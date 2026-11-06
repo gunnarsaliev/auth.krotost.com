@@ -20,6 +20,11 @@ if (local.DATABASE_URL && isSameDatabase(test.DATABASE_URL, local.DATABASE_URL))
   process.exit(1)
 }
 
+if (!test.CENTRAL_AUTH_PRIVATE_KEY && !process.env.CENTRAL_AUTH_PRIVATE_KEY) {
+  console.error('Refusing to start: no signing key. Run: node scripts/generate-keys.mjs >> .env.test')
+  process.exit(1)
+}
+
 const blank = Object.fromEntries(
   [
     'KV_REST_API_URL',

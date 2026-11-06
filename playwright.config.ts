@@ -43,7 +43,7 @@ export default defineConfig({
     env: {
       DATABASE_URL: process.env.DATABASE_URL ?? '',
       PAYLOAD_SECRET: process.env.PAYLOAD_SECRET ?? '',
-      CENTRAL_AUTH_SECRET: process.env.CENTRAL_AUTH_SECRET ?? '',
+      CENTRAL_AUTH_PRIVATE_KEY: process.env.CENTRAL_AUTH_PRIVATE_KEY ?? '',
       ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS ?? '',
       KV_REST_API_URL: '',
       KV_REST_API_TOKEN: '',

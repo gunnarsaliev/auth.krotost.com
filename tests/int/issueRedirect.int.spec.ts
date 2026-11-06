@@ -7,7 +7,6 @@ import { consumeOtt } from '@/utilities/ottStore'
 const user = { id: 42, email: 'person@example.com', roles: ['user' as const] }
 
 beforeEach(() => {
-  vi.stubEnv('CENTRAL_AUTH_SECRET', 'test-central-auth-secret-value-with-enough-entropy')
   for (const name of [
     'UPSTASH_REDIS_REST_URL',
     'UPSTASH_REDIS_REST_TOKEN',

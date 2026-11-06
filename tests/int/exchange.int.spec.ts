@@ -1,10 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import type { PayloadRequest } from 'payload'
 
-const ORIGINAL_SECRET = process.env.CENTRAL_AUTH_SECRET
 
 beforeEach(() => {
-  process.env.CENTRAL_AUTH_SECRET = 'test-central-auth-secret-value-with-enough-entropy'
   for (const name of [
     'UPSTASH_REDIS_REST_URL',
     'UPSTASH_REDIS_REST_TOKEN',
@@ -17,7 +15,6 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  process.env.CENTRAL_AUTH_SECRET = ORIGINAL_SECRET
   vi.unstubAllEnvs()
   vi.useRealTimers()
 })

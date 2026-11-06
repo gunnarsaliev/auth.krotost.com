@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'crypto'
 import { existsSync, readFileSync } from 'fs'
 import path from 'path'
 import { config, parse } from 'dotenv'
@@ -14,6 +15,12 @@ const REDIS_VARS = [
 const TEST_ALLOWED_ORIGINS =
   'https://auth.krotost.com,https://auth-krotost-com.vercel.app,https://app-one-eta-three.vercel.app'
 
+function generateTestPrivateKey(): string {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+
+  return Buffer.from(privateKey.export({ type: 'pkcs8', format: 'pem' })).toString('base64')
+}
+
 /**
  * Loads `.env.test` for integration and e2e tests. Tests seed/delete users and Payload
  * pushes schema changes outside production, so they must never reach the app's real
@@ -25,7 +32,7 @@ export function loadTestEnv(): void {
 
   if (!existsSync(testEnvPath)) {
     throw new Error(
-      'Missing .env.test: create it with DATABASE_URL (a dev database, never production), PAYLOAD_SECRET and CENTRAL_AUTH_SECRET',
+      'Missing .env.test: create it with DATABASE_URL (a dev database, never production), and PAYLOAD_SECRET',
     )
   }
 
@@ -50,4 +57,7 @@ export function loadTestEnv(): void {
   }
 
   process.env.ALLOWED_ORIGINS ||= TEST_ALLOWED_ORIGINS
+
+  // Set once in the parent process, so forked test workers and the dev server share one key.
+  process.env.CENTRAL_AUTH_PRIVATE_KEY ||= generateTestPrivateKey()
 }

@@ -55,7 +55,6 @@ beforeEach(() => {
   vi.resetModules()
   vi.stubEnv('ALLOWED_ORIGINS', 'https://auth.krotost.com,https://app-one-eta-three.vercel.app')
   vi.stubEnv('NODE_ENV', 'test')
-  vi.stubEnv('CENTRAL_AUTH_SECRET', 'test-central-auth-secret-value-with-enough-entropy')
   for (const name of [
     'UPSTASH_REDIS_REST_URL',
     'UPSTASH_REDIS_REST_TOKEN',
