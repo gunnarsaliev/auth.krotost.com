@@ -83,14 +83,14 @@ test.describe('Hub login redirect and SSO logout', () => {
     await page.fill('input[name="password"]', 'wrong-password')
     await page.click('button[type="submit"]')
 
-    await expect(page.getByRole('alert')).toHaveText('Invalid email or password')
+    await expect(page.locator('.login-error')).toHaveText('Invalid email or password')
     await expect(page).toHaveURL(loginUrl(CALLBACK))
   })
 
   test('refuses to sign in for a redirect outside ALLOWED_ORIGINS', async ({ page }) => {
     await page.goto(loginUrl('https://evil.com/callback'))
 
-    await expect(page.getByRole('alert')).toHaveText('This sign-in link is not valid.')
+    await expect(page.locator('.login-error')).toHaveText('This sign-in link is not valid.')
     await expect(page.locator('input[name="password"]')).toHaveCount(0)
   })
 })

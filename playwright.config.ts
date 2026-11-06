@@ -44,7 +44,7 @@ export default defineConfig({
       DATABASE_URL: process.env.DATABASE_URL ?? '',
       PAYLOAD_SECRET: process.env.PAYLOAD_SECRET ?? '',
       CENTRAL_AUTH_SECRET: process.env.CENTRAL_AUTH_SECRET ?? '',
-      ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS ?? 'https://app-one-eta-three.vercel.app',
+      ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS ?? '',
       KV_REST_API_URL: '',
       KV_REST_API_TOKEN: '',
       UPSTASH_REDIS_REST_URL: '',

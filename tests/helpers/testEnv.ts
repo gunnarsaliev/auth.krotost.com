@@ -11,6 +11,9 @@ const REDIS_VARS = [
   'REDIS_URL',
 ]
 
+const TEST_ALLOWED_ORIGINS =
+  'https://auth.krotost.com,https://auth-krotost-com.vercel.app,https://app-one-eta-three.vercel.app'
+
 /**
  * Loads `.env.test` for integration and e2e tests. Tests seed/delete users and Payload
  * pushes schema changes outside production, so they must never reach the app's real
@@ -45,4 +48,6 @@ export function loadTestEnv(): void {
   for (const name of REDIS_VARS) {
     delete process.env[name]
   }
+
+  process.env.ALLOWED_ORIGINS ||= TEST_ALLOWED_ORIGINS
 }
