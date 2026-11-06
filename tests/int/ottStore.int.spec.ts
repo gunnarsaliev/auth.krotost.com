@@ -88,6 +88,17 @@ describe('OTT store (in-memory backend, no Redis configured)', () => {
     expect(await consumeOtt(token)).toEqual({ userId: 1, centralJwt: 'jwt-value' })
   })
 
+  it('consumes a token created by a separately loaded copy of the module', async () => {
+    // Next.js can bundle the /login server action and /api/auth/exchange separately,
+    // each with its own instance of this module, in the same dev server process.
+    const loginBundle = await loadStore()
+    const exchangeBundle = await loadStore()
+
+    const token = await loginBundle.createOtt({ userId: 1, centralJwt: 'jwt-value' })
+
+    expect(await exchangeBundle.consumeOtt(token)).toEqual({ userId: 1, centralJwt: 'jwt-value' })
+  })
+
   it('does not touch Redis', async () => {
     const { createOtt, consumeOtt } = await loadStore()
 

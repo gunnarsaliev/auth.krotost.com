@@ -26,9 +26,15 @@ function createRedisBackend(redis: Redis): OttBackend {
   }
 }
 
+type MemoryStore = Map<string, OttPayload & { expiresAt: number }>
+
+// Next.js can load this module once per route bundle, so a module-level Map would not be
+// shared between the /login server action and /api/auth/exchange.
+const globalForOtt = globalThis as typeof globalThis & { __ottMemoryStore?: MemoryStore }
+
 // Only used in development and tests: it is per-process, so it breaks across serverless instances.
 function createMemoryBackend(): OttBackend {
-  const store = new Map<string, OttPayload & { expiresAt: number }>()
+  const store = (globalForOtt.__ottMemoryStore ??= new Map())
 
   return {
     async set(token, payload) {
