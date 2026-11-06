@@ -6,6 +6,7 @@ import React from 'react'
 
 import { resolveAppRedirect } from '@/utilities/appGate'
 import { findAppForRedirect } from '@/utilities/apps'
+import { navigationHeaders } from '@/utilities/navigationHeaders'
 
 import { LoginForm } from './LoginForm'
 import { INVALID_REDIRECT, SIGN_IN_UNAVAILABLE } from './messages'
@@ -31,7 +32,7 @@ export default async function LoginPage({
     )
   }
 
-  const { user } = await payload.auth({ headers: await getHeaders() })
+  const { user } = await payload.auth({ headers: navigationHeaders(await getHeaders()) })
 
   // SSO: an existing hub session skips the form.
   if (user && !redirectTo) {

@@ -1,3 +1,4 @@
+import { HUB } from '../helpers/hub'
 import { test, expect, Page } from '@playwright/test'
 
 test.describe('Frontend', () => {
@@ -9,7 +10,7 @@ test.describe('Frontend', () => {
   })
 
   test('can go on homepage', async ({ page }) => {
-    await page.goto('http://localhost:3000')
+    await page.goto(`${HUB}`)
 
     await expect(page).toHaveTitle(/Payload Blank Template/)
 

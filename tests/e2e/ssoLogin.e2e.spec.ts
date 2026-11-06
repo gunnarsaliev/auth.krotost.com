@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test'
 
 import { verifyCentralToken } from '../../src/utilities/jwt'
+import { HUB } from '../helpers/hub'
 import { removeApp, seedApp } from '../helpers/seedApp'
 import { seedTestUser, cleanupTestUser, testUser } from '../helpers/seedUser'
 import { startStubApp } from '../helpers/stubApp'
 
-const HUB = 'http://localhost:3000'
 const SLUG = 'sso-e2e-app'
 
 let stub: Awaited<ReturnType<typeof startStubApp>>

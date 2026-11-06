@@ -5,6 +5,7 @@ import { getPayload } from 'payload'
 import React from 'react'
 
 import { findAppForRedirect } from '@/utilities/apps'
+import { navigationHeaders } from '@/utilities/navigationHeaders'
 
 import { INVALID_REDIRECT } from '../login/messages'
 import { SignupForm } from './SignupForm'
@@ -30,7 +31,7 @@ export default async function SignupPage({
     )
   }
 
-  const { user } = await payload.auth({ headers: await getHeaders() })
+  const { user } = await payload.auth({ headers: navigationHeaders(await getHeaders()) })
 
   // Already signed in: /login sends them on with a token.
   if (user) {

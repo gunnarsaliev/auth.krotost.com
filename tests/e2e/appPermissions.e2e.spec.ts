@@ -2,10 +2,10 @@ import { test, expect, type Browser, type Page } from '@playwright/test'
 import { getPayload } from 'payload'
 
 import config from '../../src/payload.config.js'
+import { HUB } from '../helpers/hub'
 import { removeApp, seedApp } from '../helpers/seedApp'
 import { startStubApp } from '../helpers/stubApp'
 
-const HUB = 'http://localhost:3000'
 const PASSWORD = 'permissions-e2e-password'
 const DOMAIN = '@permissions-e2e.test'
 const apps = {

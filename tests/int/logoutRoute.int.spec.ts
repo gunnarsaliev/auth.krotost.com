@@ -8,16 +8,36 @@ const mocks = vi.hoisted(() => {
   }
   return {
     RedirectSignal,
-    logout: vi.fn(),
+    requestHeaders: new Headers(),
+    auth: vi.fn(),
+    logoutOperation: vi.fn(),
+    deleteCookie: vi.fn(),
+    logError: vi.fn(),
     redirect: vi.fn((url: string) => {
       throw new RedirectSignal(url)
     }),
   }
 })
 
-vi.mock('@payloadcms/next/auth', () => ({ logout: mocks.logout }))
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }))
+vi.mock('next/headers', () => ({
+  cookies: vi.fn(async () => ({ delete: mocks.deleteCookie })),
+  headers: vi.fn(async () => mocks.requestHeaders),
+}))
 vi.mock('@payload-config', () => ({ default: Promise.resolve({}) }))
+vi.mock('payload', () => ({
+  createLocalReq: vi.fn(async ({ user }: { user: unknown }) => ({ user })),
+  logoutOperation: mocks.logoutOperation,
+  getPayload: vi.fn(async () => ({
+    auth: mocks.auth,
+    collections: { users: { slug: 'users' } },
+    config: { cookiePrefix: 'payload' },
+    logger: { error: mocks.logError },
+  })),
+}))
+
+const APP_LOGIN = 'https://app-one-eta-three.vercel.app/login'
+const person = { id: 1, collection: 'users' }
 
 async function runLogout(query: string): Promise<string | undefined> {
   const { GET } = await import('@/app/(frontend)/logout/route')
@@ -25,9 +45,7 @@ async function runLogout(query: string): Promise<string | undefined> {
     await GET(new Request(`https://auth.krotost.com/logout${query}`))
     return undefined
   } catch (error) {
-    if (error instanceof mocks.RedirectSignal) {
-      return error.url
-    }
+    if (error instanceof mocks.RedirectSignal) return error.url
     throw error
   }
 }
@@ -35,8 +53,13 @@ async function runLogout(query: string): Promise<string | undefined> {
 beforeEach(() => {
   vi.stubEnv('ALLOWED_ORIGINS', 'https://auth.krotost.com,https://app-one-eta-three.vercel.app')
   vi.stubEnv('NODE_ENV', 'production')
-  mocks.logout.mockReset()
-  mocks.logout.mockResolvedValue({ success: true })
+  mocks.requestHeaders = new Headers({ Cookie: 'payload-token=the-token' })
+  mocks.auth.mockReset()
+  mocks.auth.mockResolvedValue({ user: person })
+  mocks.logoutOperation.mockReset()
+  mocks.logoutOperation.mockResolvedValue(true)
+  mocks.deleteCookie.mockClear()
+  mocks.logError.mockClear()
   mocks.redirect.mockClear()
 })
 
@@ -45,24 +68,46 @@ afterEach(() => {
 })
 
 describe('GET /logout', () => {
-  it('ends the hub session and redirects to an allowed redirect', async () => {
-    const redirectedTo = await runLogout(
-      '?redirect=' + encodeURIComponent('https://app-one-eta-three.vercel.app/login'),
-    )
+  it('ends the hub session, deletes the cookie, and redirects to an allowed redirect', async () => {
+    const redirectedTo = await runLogout('?redirect=' + encodeURIComponent(APP_LOGIN))
 
-    expect(mocks.logout).toHaveBeenCalledTimes(1)
-    expect(redirectedTo).toBe('https://app-one-eta-three.vercel.app/login')
+    expect(mocks.logoutOperation).toHaveBeenCalledTimes(1)
+    expect(mocks.deleteCookie).toHaveBeenCalledWith('payload-token')
+    expect(redirectedTo).toBe(APP_LOGIN)
   })
 
-  it('still logs out but falls back to /login for a disallowed redirect', async () => {
-    const redirectedTo = await runLogout('?redirect=' + encodeURIComponent('https://evil.com/'))
+  it('reads the session when the browser arrives from another site', async () => {
+    mocks.requestHeaders = new Headers({
+      Cookie: 'payload-token=the-token',
+      'Sec-Fetch-Dest': 'document',
+      'Sec-Fetch-Mode': 'navigate',
+      'Sec-Fetch-Site': 'cross-site',
+    })
 
-    expect(mocks.logout).toHaveBeenCalledTimes(1)
-    expect(redirectedTo).toBe('/login')
+    await runLogout('')
+
+    const { headers } = mocks.auth.mock.calls[0][0] as { headers: Headers }
+    expect(headers.get('Sec-Fetch-Site')).not.toBe('cross-site')
   })
 
-  it('falls back to /login when no redirect is given', async () => {
+  it('still deletes the cookie when there is no valid session', async () => {
+    mocks.auth.mockResolvedValue({ user: null })
+
     expect(await runLogout('')).toBe('/login')
-    expect(mocks.logout).toHaveBeenCalledTimes(1)
+    expect(mocks.logoutOperation).not.toHaveBeenCalled()
+    expect(mocks.deleteCookie).toHaveBeenCalledWith('payload-token')
+  })
+
+  it('still deletes the cookie and redirects when ending the session fails', async () => {
+    mocks.logoutOperation.mockRejectedValue(new Error('database down'))
+
+    expect(await runLogout('?redirect=' + encodeURIComponent(APP_LOGIN))).toBe(APP_LOGIN)
+    expect(mocks.deleteCookie).toHaveBeenCalledWith('payload-token')
+    expect(mocks.logError).toHaveBeenCalled()
+  })
+
+  it('falls back to /login for a disallowed redirect', async () => {
+    expect(await runLogout('?redirect=' + encodeURIComponent('https://evil.com/'))).toBe('/login')
+    expect(mocks.deleteCookie).toHaveBeenCalledWith('payload-token')
   })
 })

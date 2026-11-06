@@ -10,6 +10,36 @@ afterEach(() => {
 })
 
 describe('getAllowedOrigins', () => {
+  it("always includes the hub's own origin, so its own forms pass the CSRF check", async () => {
+    process.env.ALLOWED_ORIGINS = 'https://app-one-eta-three.vercel.app'
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('SERVER_URL', 'https://auth.krotost.com/')
+
+    const { getAllowedOrigins } = await import('@/utilities/allowedOrigins')
+
+    expect(getAllowedOrigins()).toEqual(['https://app-one-eta-three.vercel.app', 'https://auth.krotost.com'])
+  })
+
+  it("does not repeat the hub's origin when it is already listed", async () => {
+    process.env.ALLOWED_ORIGINS = 'https://auth.krotost.com'
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('SERVER_URL', 'https://auth.krotost.com')
+
+    const { getAllowedOrigins } = await import('@/utilities/allowedOrigins')
+
+    expect(getAllowedOrigins()).toEqual(['https://auth.krotost.com'])
+  })
+
+  it('ignores a SERVER_URL that is not a valid URL', async () => {
+    process.env.ALLOWED_ORIGINS = 'https://auth.krotost.com'
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('SERVER_URL', 'not a url')
+
+    const { getAllowedOrigins } = await import('@/utilities/allowedOrigins')
+
+    expect(getAllowedOrigins()).toEqual(['https://auth.krotost.com'])
+  })
+
   it('parses a comma-separated ALLOWED_ORIGINS into an array of origins', async () => {
     process.env.ALLOWED_ORIGINS = 'https://auth.krotost.com,https://auth-krotost-com.vercel.app'
     vi.stubEnv('NODE_ENV', 'production')

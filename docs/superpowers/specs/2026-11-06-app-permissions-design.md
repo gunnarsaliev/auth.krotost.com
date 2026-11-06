@@ -199,6 +199,8 @@ Payload's `migrate` stops to ask for confirmation when it finds the `dev` row, s
 - The prompt needs a person at a terminal, so the migration can't run unattended in a build while the `dev` row exists. Deleting that row afterwards stops the prompt (tested on the branch). Never run `pnpm dev` against this database again, since that puts the row back.
 - The seeded `app-one` origin is `https://app-one-eta-three.vercel.app`. The rehearsal changed it to localhost on the branch only.
 
+**Found in final review:** localhost ports count as the same site, so local checks can't show cross-site behaviour. `tests/e2e/crossSite.e2e.spec.ts` covers it by running an app on `127.0.0.1`. The hub's own origin now comes from `SERVER_URL`, so `SERVER_URL` must be the hub's real address in production.
+
 **Deploy (designer's call):**
 
 1. Set `CENTRAL_AUTH_PRIVATE_KEY` in Vercel. Then migrate production by hand as a deliberate step, before deploying. The schema changes only add things (new tables, one nullable column), so the currently deployed hub keeps working on the migrated database. Don't run migrations from the Vercel build or at startup, so previews can't migrate a database they happen to point at.

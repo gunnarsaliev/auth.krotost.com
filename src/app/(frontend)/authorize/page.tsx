@@ -7,6 +7,7 @@ import React from 'react'
 import type { User } from '@/payload-types'
 import { resolveAppRedirect } from '@/utilities/appGate'
 import { findAppForRedirect } from '@/utilities/apps'
+import { navigationHeaders } from '@/utilities/navigationHeaders'
 
 import { INVALID_REDIRECT, SIGN_IN_UNAVAILABLE } from '../login/messages'
 import { AuthorizeForm } from './AuthorizeForm'
@@ -32,7 +33,7 @@ export default async function AuthorizePage({
     )
   }
 
-  const { user } = await payload.auth({ headers: await getHeaders() })
+  const { user } = await payload.auth({ headers: navigationHeaders(await getHeaders()) })
   if (!user) redirect(`/login?redirect=${encodeURIComponent(redirectTo)}`)
 
   // A reloaded or bookmarked page, with permission already on record, goes straight on.

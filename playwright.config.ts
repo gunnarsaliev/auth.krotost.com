@@ -11,6 +11,8 @@ loadTestEnv()
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
+const hubPort = process.env.E2E_HUB_PORT ?? '3000'
+
 export default defineConfig({
   testDir: './tests/e2e',
   /* Fail the build on CI if you accidentally left test.only in the source code. */
@@ -41,8 +43,10 @@ export default defineConfig({
     command: 'pnpm dev',
     // Never reuse a running dev server: it would be connected to the .env.local database.
     reuseExistingServer: false,
-    url: 'http://localhost:3000',
+    url: `http://localhost:${hubPort}`,
     env: {
+      PORT: hubPort,
+      SERVER_URL: `http://localhost:${hubPort}`,
       DATABASE_URL: process.env.DATABASE_URL ?? '',
       PAYLOAD_SECRET: process.env.PAYLOAD_SECRET ?? '',
       CENTRAL_AUTH_PRIVATE_KEY: process.env.CENTRAL_AUTH_PRIVATE_KEY ?? '',
