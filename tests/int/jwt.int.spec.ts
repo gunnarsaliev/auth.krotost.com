@@ -4,7 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { getPublicJwks, signCentralToken, verifyCentralToken } from '@/utilities/jwt'
 
-const claims = { id: 'user-123', email: 'person@example.com', roles: ['user'] }
+const claims = {
+  id: 'user-123',
+  aud: 'app-two',
+  scopes: ['email', 'username'],
+  email: 'person@example.com',
+  username: 'person_1',
+}
 
 function header(token: string) {
   return JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString())
@@ -25,11 +31,31 @@ describe('signCentralToken / verifyCentralToken', () => {
     expect(header(token).alg).toBe('RS256')
     expect(verifyCentralToken(token)).toMatchObject({
       id: 'user-123',
+      aud: 'app-two',
+      scope: 'email username',
       email: 'person@example.com',
+      username: 'person_1',
       iss: 'auth.krotost.com',
       iat: expect.any(Number),
       exp: expect.any(Number),
     })
+  })
+
+  it('leaves out information that was not approved or is empty', () => {
+    const emailOnly = verifyCentralToken(signCentralToken({ ...claims, scopes: ['email'] }))
+    const noUsername = verifyCentralToken(signCentralToken({ ...claims, username: null }))
+
+    expect(emailOnly?.scope).toBe('email')
+    expect(emailOnly).not.toHaveProperty('username')
+    expect(noUsername?.scope).toBe('email username')
+    expect(noUsername).not.toHaveProperty('username')
+  })
+
+  it('checks the audience only when asked to', () => {
+    const token = signCentralToken(claims)
+
+    expect(verifyCentralToken(token, { audience: 'app-two' })).not.toBeNull()
+    expect(verifyCentralToken(token, { audience: 'another-app' })).toBeNull()
   })
 
   it('puts the published kid in the token header', () => {
@@ -42,7 +68,7 @@ describe('signCentralToken / verifyCentralToken', () => {
     ).export({ type: 'spki', format: 'pem' }) as string
     const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
     const unsigned = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({
-      ...claims,
+      id: 'user-123',
       iss: 'auth.krotost.com',
       exp: Math.floor(Date.now() / 1000) + 60,
     })}`
@@ -52,7 +78,7 @@ describe('signCentralToken / verifyCentralToken', () => {
   })
 
   it('rejects a token signed with another key', () => {
-    const forged = jwt.sign(claims, foreignKey(), {
+    const forged = jwt.sign({ id: 'user-123' }, foreignKey(), {
       algorithm: 'RS256',
       issuer: 'auth.krotost.com',
     })
@@ -62,7 +88,7 @@ describe('signCentralToken / verifyCentralToken', () => {
 
   it('rejects an expired token', () => {
     const key = Buffer.from(process.env.CENTRAL_AUTH_PRIVATE_KEY as string, 'base64').toString()
-    const expired = jwt.sign(claims, key, {
+    const expired = jwt.sign({ id: 'user-123' }, key, {
       algorithm: 'RS256',
       issuer: 'auth.krotost.com',
       expiresIn: -10,

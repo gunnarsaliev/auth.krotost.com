@@ -1,18 +1,24 @@
-import type { User } from '@/payload-types'
+import type { App, User } from '@/payload-types'
 
 import { signCentralToken } from './jwt'
 import { createOtt } from './ottStore'
 
 /**
- * Signs a central JWT for the user, stores it behind a single-use OTT,
- * and returns the redirect URL with `token=ott_xxx` set.
- * Callers must validate `redirect` with isAllowedRedirect first.
+ * Signs a central JWT for the user and app, stores it behind a single-use OTT, and returns
+ * the redirect URL with `token=ott_xxx` set. Only the permission gate calls this: see appGate.ts.
  */
 export async function issueRedirect(
-  user: Pick<User, 'id' | 'email' | 'roles'>,
+  user: Pick<User, 'id' | 'email' | 'username'>,
+  app: Pick<App, 'slug' | 'scopes'>,
   redirect: string,
 ): Promise<string> {
-  const centralJwt = signCentralToken({ id: user.id, email: user.email, roles: user.roles })
+  const centralJwt = signCentralToken({
+    id: user.id,
+    aud: app.slug,
+    scopes: app.scopes,
+    email: user.email,
+    username: user.username,
+  })
   const token = await createOtt({ userId: user.id, centralJwt })
 
   const url = new URL(redirect)

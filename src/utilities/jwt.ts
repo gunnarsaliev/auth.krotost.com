@@ -5,8 +5,10 @@ const ISSUER = 'auth.krotost.com'
 
 export interface CentralJwtPayload {
   id: number | string
-  email: string
-  roles: string[]
+  aud: string
+  scope: string
+  email?: string
+  username?: string
   iss: string
   iat: number
   exp: number
@@ -14,8 +16,10 @@ export interface CentralJwtPayload {
 
 export interface SignCentralTokenInput {
   id: number | string
-  email: string
-  roles: string[]
+  aud: string
+  scopes: string[]
+  email?: string
+  username?: string | null
 }
 
 function getPrivateKey(): KeyObject {
@@ -38,18 +42,26 @@ function getKid(publicKey: KeyObject): string {
     .digest('base64url')
 }
 
-export function signCentralToken(payload: SignCentralTokenInput): string {
+export function signCentralToken({
+  id,
+  aud,
+  scopes,
+  email,
+  username,
+}: SignCentralTokenInput): string {
   const privateKey = getPrivateKey()
 
   return jwt.sign(
     {
-      id: payload.id,
-      email: payload.email,
-      roles: payload.roles,
+      id,
+      scope: scopes.join(' '),
+      ...(scopes.includes('email') && email ? { email } : {}),
+      ...(scopes.includes('username') && username ? { username } : {}),
     },
     privateKey,
     {
       algorithm: 'RS256',
+      audience: aud,
       issuer: ISSUER,
       keyid: getKid(createPublicKey(privateKey)),
       expiresIn: 7200,
@@ -57,18 +69,22 @@ export function signCentralToken(payload: SignCentralTokenInput): string {
   )
 }
 
-export function verifyCentralToken(token: string): CentralJwtPayload | null {
+export function verifyCentralToken(
+  token: string,
+  { audience }: { audience?: string } = {},
+): CentralJwtPayload | null {
   try {
     const decoded = jwt.verify(token, createPublicKey(getPrivateKey()), {
       algorithms: ['RS256'],
       issuer: ISSUER,
+      ...(audience ? { audience } : {}),
     })
 
     if (typeof decoded === 'string') {
       return null
     }
 
-    return decoded as CentralJwtPayload
+    return decoded as unknown as CentralJwtPayload
   } catch {
     return null
   }
