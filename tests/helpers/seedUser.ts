@@ -10,7 +10,9 @@ export const testUser: { email: string; password: string; roles: ('admin' | 'use
 /**
  * Seeds a test user for e2e admin tests.
  */
-export async function seedTestUser(): Promise<void> {
+export async function seedTestUser({
+  roles = testUser.roles,
+}: { roles?: typeof testUser.roles } = {}): Promise<void> {
   const payload = await getPayload({ config })
 
   // Delete existing test user if any
@@ -26,7 +28,7 @@ export async function seedTestUser(): Promise<void> {
   // Create fresh test user
   await payload.create({
     collection: 'users',
-    data: testUser,
+    data: { ...testUser, roles },
   })
 }
 

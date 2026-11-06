@@ -28,6 +28,12 @@ export function LoginForm({ redirectTo, error }: { redirectTo?: string; error?: 
       <button disabled={pending} type="submit">
         {pending ? 'Signing in…' : 'Sign in'}
       </button>
+      <p className="login-switch">
+        New here?{' '}
+        <a href={redirectTo ? `/signup?redirect=${encodeURIComponent(redirectTo)}` : '/signup'}>
+          Create an account
+        </a>
+      </p>
     </form>
   )
 }

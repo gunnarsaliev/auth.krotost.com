@@ -1,0 +1,57 @@
+'use client'
+
+import { useActionState } from 'react'
+
+import { signupAction } from './actions'
+import type { SignupState } from './messages'
+
+export function SignupForm({ redirectTo }: { redirectTo?: string }) {
+  const [state, formAction, pending] = useActionState<SignupState, FormData>(signupAction, {})
+
+  return (
+    <form action={formAction} className="login-form">
+      <h1>Create your account</h1>
+      {state.error && (
+        <p className="login-error" role="alert">
+          {state.error}
+        </p>
+      )}
+      <label>
+        Email
+        <input
+          autoComplete="email"
+          defaultValue={state.values?.email}
+          name="email"
+          required
+          type="email"
+        />
+      </label>
+      <label>
+        Username
+        <input
+          autoComplete="username"
+          defaultValue={state.values?.username}
+          maxLength={30}
+          minLength={3}
+          name="username"
+          required
+          type="text"
+        />
+      </label>
+      <label>
+        Password
+        <input autoComplete="new-password" minLength={8} name="password" required type="password" />
+      </label>
+      {redirectTo && <input name="redirect" type="hidden" value={redirectTo} />}
+      <button disabled={pending} type="submit">
+        {pending ? 'Creating account…' : 'Create account'}
+      </button>
+      <p className="login-switch">
+        Already have an account?{' '}
+        <a href={redirectTo ? `/login?redirect=${encodeURIComponent(redirectTo)}` : '/login'}>
+          Sign in
+        </a>
+      </p>
+    </form>
+  )
+}
