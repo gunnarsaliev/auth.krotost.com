@@ -6,12 +6,13 @@ import { redirect } from 'next/navigation'
 import { getPayload } from 'payload'
 
 import type { User } from '@/payload-types'
-import { issueRedirect } from '@/utilities/issueRedirect'
-import { isAllowedRedirect } from '@/utilities/redirects'
+import { grantPermission, InvalidAppRedirectError, resolveAppRedirect } from '@/utilities/appGate'
+import { findAppForRedirect } from '@/utilities/apps'
 import { INVALID_USERNAME, isValidUsername, normalizeUsername } from '@/utilities/username'
 
 import { INVALID_REDIRECT, SIGN_IN_UNAVAILABLE } from '../login/messages'
 import {
+  accountExists,
   EMAIL_TAKEN,
   INVALID_EMAIL,
   PASSWORD_TOO_SHORT,
@@ -28,13 +29,17 @@ function text(formData: FormData, name: string): string {
   return typeof value === 'string' ? value : ''
 }
 
-function duplicateFieldError(error: unknown): string | undefined {
+function duplicatePath(error: unknown): 'email' | 'username' | undefined {
   const errors = (error as { data?: { errors?: { path?: string }[] } })?.data?.errors
   const paths = errors?.map(({ path }) => path) ?? []
 
-  if (paths.includes('email')) return EMAIL_TAKEN
-  if (paths.includes('username')) return USERNAME_TAKEN
+  if (paths.includes('email')) return 'email'
+  if (paths.includes('username')) return 'username'
   return undefined
+}
+
+function loginPath(redirectParam: string): string {
+  return redirectParam ? `/login?redirect=${encodeURIComponent(redirectParam)}` : '/login'
 }
 
 export async function signupAction(_prev: SignupState, formData: FormData): Promise<SignupState> {
@@ -44,15 +49,16 @@ export async function signupAction(_prev: SignupState, formData: FormData): Prom
   const redirectParam = text(formData, 'redirect')
   const values = { email, username }
 
+  const payload = await getPayload({ config })
+
   // The hidden redirect field is user-controlled, so it is validated again here.
-  if (redirectParam && !isAllowedRedirect(redirectParam)) {
+  const app = redirectParam ? await findAppForRedirect(payload, redirectParam) : null
+  if (redirectParam && !app) {
     return { error: INVALID_REDIRECT }
   }
   if (!EMAIL_PATTERN.test(email)) return { error: INVALID_EMAIL, values }
   if (!isValidUsername(username)) return { error: INVALID_USERNAME, values }
   if (password.length < MIN_PASSWORD_LENGTH) return { error: PASSWORD_TOO_SHORT, values }
-
-  const payload = await getPayload({ config })
 
   try {
     // The first account becomes the admin, so it is only ever created at /admin.
@@ -66,9 +72,19 @@ export async function signupAction(_prev: SignupState, formData: FormData): Prom
       data: { email, username, password, roles: ['user'] },
     })
   } catch (error) {
-    const duplicate = duplicateFieldError(error)
-    if (!duplicate) payload.logger?.error({ err: error, msg: 'Sign-up failed' })
-    return { error: duplicate ?? SIGN_UP_UNAVAILABLE, values }
+    const duplicate = duplicatePath(error)
+
+    if (duplicate === 'email') {
+      return {
+        error: app ? accountExists(app.name) : EMAIL_TAKEN,
+        loginHref: loginPath(redirectParam),
+        values,
+      }
+    }
+    if (duplicate === 'username') return { error: USERNAME_TAKEN, values }
+
+    payload.logger?.error({ err: error, msg: 'Sign-up failed' })
+    return { error: SIGN_UP_UNAVAILABLE, values }
   }
 
   let user: User
@@ -78,19 +94,30 @@ export async function signupAction(_prev: SignupState, formData: FormData): Prom
     user = result.user as User
   } catch {
     // The account exists, so normal sign-in is the way forward.
-    redirect(redirectParam ? `/login?redirect=${encodeURIComponent(redirectParam)}` : '/login')
+    redirect(loginPath(redirectParam))
   }
 
-  if (!redirectParam) {
+  if (!redirectParam || !app) {
     redirect('/')
+  }
+
+  try {
+    // Registering from an app already shows they want to use it.
+    await grantPermission(payload, user, app)
+  } catch (error) {
+    // The account exists, so don't report sign-up as failed. The gate will ask instead.
+    payload.logger?.error({ err: error, msg: 'Could not record permission at sign-up' })
   }
 
   let target: string
   try {
-    target = await issueRedirect(user, redirectParam)
-  } catch {
+    target = await resolveAppRedirect(payload, user, redirectParam)
+  } catch (error) {
     // The hub session cookie is already set, so signing in again goes through the SSO path.
-    return { error: SIGN_IN_UNAVAILABLE, values }
+    return {
+      error: error instanceof InvalidAppRedirectError ? INVALID_REDIRECT : SIGN_IN_UNAVAILABLE,
+      values,
+    }
   }
 
   redirect(target)

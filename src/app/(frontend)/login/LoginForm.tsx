@@ -5,12 +5,20 @@ import { useActionState } from 'react'
 import { loginAction } from './actions'
 import type { LoginState } from './messages'
 
-export function LoginForm({ redirectTo, error }: { redirectTo?: string; error?: string }) {
+export function LoginForm({
+  appName,
+  redirectTo,
+  error,
+}: {
+  appName?: string
+  redirectTo?: string
+  error?: string
+}) {
   const [state, formAction, pending] = useActionState<LoginState, FormData>(loginAction, { error })
 
   return (
     <form action={formAction} className="login-form">
-      <h1>Sign in</h1>
+      <h1>{appName ? `Log in to ${appName}` : 'Sign in'}</h1>
       {state.error && (
         <p className="login-error" role="alert">
           {state.error}

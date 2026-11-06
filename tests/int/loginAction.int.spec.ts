@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
+import { createFakePayload, FAKE_APP, FAKE_CALLBACK } from '../helpers/fakePayload'
+
 const mocks = vi.hoisted(() => {
+  const holder = { fake: undefined as unknown as ReturnType<typeof createFakePayload> }
   class RedirectSignal extends Error {
     constructor(public url: string) {
       super(`NEXT_REDIRECT:${url}`)
@@ -8,6 +11,12 @@ const mocks = vi.hoisted(() => {
   }
   return {
     RedirectSignal,
+    get fake() {
+      return holder.fake
+    },
+    set fake(value) {
+      holder.fake = value
+    },
     login: vi.fn(),
     redirect: vi.fn((url: string) => {
       throw new RedirectSignal(url)
@@ -18,8 +27,9 @@ const mocks = vi.hoisted(() => {
 vi.mock('@payloadcms/next/auth', () => ({ login: mocks.login }))
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }))
 vi.mock('@payload-config', () => ({ default: Promise.resolve({}) }))
+vi.mock('payload', () => ({ getPayload: vi.fn(async () => mocks.fake.payload) }))
 
-const APP_CALLBACK = 'https://app-one-eta-three.vercel.app/callback'
+const APP_CALLBACK = FAKE_CALLBACK
 const user = { id: 42, email: 'person@example.com', roles: ['user'] }
 
 function form(fields: Record<string, string>): FormData {
@@ -54,6 +64,7 @@ beforeEach(() => {
   ]) {
     vi.stubEnv(name, '')
   }
+  mocks.fake = createFakePayload()
   mocks.login.mockReset()
   mocks.redirect.mockClear()
 })
@@ -63,7 +74,24 @@ afterEach(() => {
 })
 
 describe('loginAction', () => {
-  it('logs in and redirects to the allowed redirect with a single-use token', async () => {
+  function hasPermission() {
+    mocks.fake.permissions.push({ id: 1, user: 42, app: FAKE_APP.id, scopes: FAKE_APP.scopes })
+  }
+
+  it('sends a person with no permission for the app to the permission screen', async () => {
+    mocks.login.mockResolvedValue({ user, token: 'payload-session-token' })
+
+    const { redirectedTo } = await runAction({
+      email: 'person@example.com',
+      password: 'secret',
+      redirect: APP_CALLBACK,
+    })
+
+    expect(redirectedTo).toBe(`/authorize?redirect=${encodeURIComponent(APP_CALLBACK)}`)
+  })
+
+  it('logs in and redirects to the app with a single-use token when permission exists', async () => {
+    hasPermission()
     mocks.login.mockResolvedValue({ user, token: 'payload-session-token' })
 
     const { redirectedTo } = await runAction({
@@ -73,7 +101,11 @@ describe('loginAction', () => {
     })
 
     expect(mocks.login).toHaveBeenCalledWith(
-      expect.objectContaining({ collection: 'users', email: 'person@example.com', password: 'secret' }),
+      expect.objectContaining({
+        collection: 'users',
+        email: 'person@example.com',
+        password: 'secret',
+      }),
     )
     const target = new URL(redirectedTo as string)
     expect(target.origin + target.pathname).toBe(APP_CALLBACK)
@@ -104,6 +136,17 @@ describe('loginAction', () => {
     expect(redirectedTo).toBeUndefined()
   })
 
+  it('rejects an allowed origin that is not a registered app', async () => {
+    const { state } = await runAction({
+      email: 'person@example.com',
+      password: 'secret',
+      redirect: 'https://app-one-eta-three.vercel.app/callback',
+    })
+
+    expect(state).toEqual({ error: 'This sign-in link is not valid.' })
+    expect(mocks.login).not.toHaveBeenCalled()
+  })
+
   it('rejects a disallowed redirect without attempting to log in', async () => {
     const { state, redirectedTo } = await runAction({
       email: 'person@example.com',
@@ -125,6 +168,7 @@ describe('loginAction', () => {
 
   it('reports a temporary error when the token store is unavailable', async () => {
     vi.stubEnv('NODE_ENV', 'production')
+    hasPermission()
     mocks.login.mockResolvedValue({ user, token: 'payload-session-token' })
 
     const { state, redirectedTo } = await runAction({

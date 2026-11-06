@@ -5,15 +5,15 @@ import { useActionState } from 'react'
 import { signupAction } from './actions'
 import type { SignupState } from './messages'
 
-export function SignupForm({ redirectTo }: { redirectTo?: string }) {
+export function SignupForm({ appName, redirectTo }: { appName?: string; redirectTo?: string }) {
   const [state, formAction, pending] = useActionState<SignupState, FormData>(signupAction, {})
 
   return (
     <form action={formAction} className="login-form">
-      <h1>Create your account</h1>
+      <h1>{appName ? `Create your account for ${appName}` : 'Create your account'}</h1>
       {state.error && (
         <p className="login-error" role="alert">
-          {state.error}
+          {state.error} {state.loginHref && <a href={state.loginHref}>Log in</a>}
         </p>
       )}
       <label>

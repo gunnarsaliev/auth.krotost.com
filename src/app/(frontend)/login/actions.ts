@@ -3,21 +3,28 @@
 import config from '@payload-config'
 import { login } from '@payloadcms/next/auth'
 import { redirect } from 'next/navigation'
+import { getPayload } from 'payload'
 
 import type { User } from '@/payload-types'
-import { issueRedirect } from '@/utilities/issueRedirect'
-import { isAllowedRedirect } from '@/utilities/redirects'
+import { InvalidAppRedirectError, resolveAppRedirect } from '@/utilities/appGate'
+import { findAppForRedirect } from '@/utilities/apps'
 
-import { INVALID_CREDENTIALS, INVALID_REDIRECT, SIGN_IN_UNAVAILABLE, type LoginState } from './messages'
+import {
+  INVALID_CREDENTIALS,
+  INVALID_REDIRECT,
+  SIGN_IN_UNAVAILABLE,
+  type LoginState,
+} from './messages'
 
 export async function loginAction(_prev: LoginState, formData: FormData): Promise<LoginState> {
   const email = formData.get('email')
   const password = formData.get('password')
   const redirectParam = formData.get('redirect')
+  const payload = await getPayload({ config })
 
   // The hidden redirect field is user-controlled, so it is validated again here.
   const hasRedirect = typeof redirectParam === 'string' && redirectParam.length > 0
-  if (hasRedirect && !isAllowedRedirect(redirectParam)) {
+  if (hasRedirect && !(await findAppForRedirect(payload, redirectParam))) {
     return { error: INVALID_REDIRECT }
   }
 
@@ -41,10 +48,12 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 
   let target: string
   try {
-    target = await issueRedirect(user, redirectParam)
-  } catch {
+    target = await resolveAppRedirect(payload, user, redirectParam)
+  } catch (error) {
     // The hub session cookie is already set, so retrying goes through the SSO path.
-    return { error: SIGN_IN_UNAVAILABLE }
+    return {
+      error: error instanceof InvalidAppRedirectError ? INVALID_REDIRECT : SIGN_IN_UNAVAILABLE,
+    }
   }
 
   redirect(target)

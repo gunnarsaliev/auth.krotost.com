@@ -4,8 +4,8 @@ import { redirect } from 'next/navigation'
 import { getPayload } from 'payload'
 import React from 'react'
 
-import { issueRedirect } from '@/utilities/issueRedirect'
-import { isAllowedRedirect } from '@/utilities/redirects'
+import { resolveAppRedirect } from '@/utilities/appGate'
+import { findAppForRedirect } from '@/utilities/apps'
 
 import { LoginForm } from './LoginForm'
 import { INVALID_REDIRECT, SIGN_IN_UNAVAILABLE } from './messages'
@@ -17,8 +17,10 @@ export default async function LoginPage({
 }) {
   const { redirect: redirectParam } = await searchParams
   const redirectTo = typeof redirectParam === 'string' && redirectParam ? redirectParam : undefined
+  const payload = await getPayload({ config })
+  const app = redirectTo ? await findAppForRedirect(payload, redirectTo) : null
 
-  if (redirectParam !== undefined && !isAllowedRedirect(redirectTo)) {
+  if (redirectParam !== undefined && !app) {
     return (
       <div className="login">
         <h1>Sign in</h1>
@@ -29,7 +31,6 @@ export default async function LoginPage({
     )
   }
 
-  const payload = await getPayload({ config })
   const { user } = await payload.auth({ headers: await getHeaders() })
 
   // SSO: an existing hub session skips the form.
@@ -40,9 +41,9 @@ export default async function LoginPage({
   if (user && redirectTo) {
     let target: string | undefined
     try {
-      target = await issueRedirect(user, redirectTo)
+      target = await resolveAppRedirect(payload, user, redirectTo)
     } catch {
-      payload.logger.error('OTT store unavailable during SSO login')
+      payload.logger.error('Could not complete SSO login')
     }
 
     if (target) {
@@ -51,14 +52,14 @@ export default async function LoginPage({
 
     return (
       <div className="login">
-        <LoginForm error={SIGN_IN_UNAVAILABLE} redirectTo={redirectTo} />
+        <LoginForm appName={app?.name} error={SIGN_IN_UNAVAILABLE} redirectTo={redirectTo} />
       </div>
     )
   }
 
   return (
     <div className="login">
-      <LoginForm redirectTo={redirectTo} />
+      <LoginForm appName={app?.name} redirectTo={redirectTo} />
     </div>
   )
 }
