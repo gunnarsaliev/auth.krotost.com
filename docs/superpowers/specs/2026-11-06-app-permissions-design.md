@@ -191,7 +191,13 @@ Payload's `migrate` stops to ask for confirmation when it finds the `dev` row, s
 
 **Rehearse first (designer's call):** run the whole migration on a Neon branch copied from that database, and test login against it, before touching the real one. Keep that branch as the rollback point. The owner approves the real run separately; it is not part of building this.
 
-**Local rehearsal result (2026-11-06):** on a local database given the same shape as the `.env.local` database (schema present, an account, no migration rows), `baseline` skipped itself and `app_permissions` applied, adding only tables, columns and indexes. The account was kept, and login, sign-up and the permission flow all worked on the result. Not yet done: comparing with the real schema, and the `dev` row prompt, which needs the Neon branch rehearsal.
+**Local rehearsal result (2026-11-06):** on a local database given the same shape as the `.env.local` database (schema present, an account, no migration rows), `baseline` skipped itself and `app_permissions` applied, adding only tables, columns and indexes. The account was kept, and login, sign-up and the permission flow all worked on the result.
+
+**Branch rehearsal result (2026-11-06):** the `.env.local` database's real schema matches `baseline` (columns, indexes, foreign keys, enums). On a Neon branch of it:
+- `payload migrate` stops at a prompt because of the leftover `dev` row: "If you'd like to run migrations, data loss will occur. Would you like to proceed?" Answering no exits with nothing changed. The wording is generic: answering yes only sets the `dev` row aside, and hashes of the existing account, role, session, media and preference rows were identical before and after.
+- The migration only added to the schema, the `app-one` row was created, and the result matches what the code expects. Sign-up, login and the permission flow worked through real `app-one`.
+- The prompt needs a person at a terminal, so the migration can't run unattended in a build while the `dev` row exists. Deleting that row afterwards stops the prompt (tested on the branch). Never run `pnpm dev` against this database again, since that puts the row back.
+- The seeded `app-one` origin is `https://app-one-eta-three.vercel.app`. The rehearsal changed it to localhost on the branch only.
 
 **Deploy (designer's call):**
 
