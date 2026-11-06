@@ -57,13 +57,14 @@ export const Apps: CollectionConfig = {
       type: 'array',
       required: true,
       minRows: 1,
-      validate: async (rows, { id, req: { payload } }) => {
+      validate: async (rows, { id, req }) => {
         const origins = ((rows as { origin?: unknown }[] | null) ?? []).map((row) => row.origin)
 
         if (origins.length === 0) return 'At least one origin is required.'
         if (!origins.every(isExactOrigin)) return EXACT_ORIGIN
 
-        const { totalDocs } = await payload.count({
+        const { totalDocs } = await req.payload.count({
+          req,
           collection: 'apps',
           where: {
             'origins.origin': { in: origins as string[] },

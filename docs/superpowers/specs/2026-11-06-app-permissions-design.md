@@ -191,6 +191,8 @@ Payload's `migrate` stops to ask for confirmation when it finds the `dev` row, s
 
 **Rehearse first (designer's call):** run the whole migration on a Neon branch copied from that database, and test login against it, before touching the real one. Keep that branch as the rollback point. The owner approves the real run separately; it is not part of building this.
 
+**Local rehearsal result (2026-11-06):** on a local database given the same shape as the `.env.local` database (schema present, an account, no migration rows), `baseline` skipped itself and `app_permissions` applied, adding only tables, columns and indexes. The account was kept, and login, sign-up and the permission flow all worked on the result. Not yet done: comparing with the real schema, and the `dev` row prompt, which needs the Neon branch rehearsal.
+
 **Deploy (designer's call):**
 
 1. Set `CENTRAL_AUTH_PRIVATE_KEY` in Vercel. Then migrate production by hand as a deliberate step, before deploying. The schema changes only add things (new tables, one nullable column), so the currently deployed hub keeps working on the migrated database. Don't run migrations from the Vercel build or at startup, so previews can't migrate a database they happen to point at.
