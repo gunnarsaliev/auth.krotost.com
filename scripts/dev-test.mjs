@@ -1,0 +1,42 @@
+// Runs the hub against .env.test. Plain `pnpm dev` loads .env.local, whose database and Redis
+// may be production's, and dev mode pushes schema changes to whatever it connects to.
+import { spawn } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+
+import { parse } from 'dotenv'
+
+import { isSameDatabase } from './devTestEnv.mjs'
+
+const read = (file) => (existsSync(file) ? parse(readFileSync(file)) : {})
+const test = read('.env.test')
+const local = read('.env.local')
+
+if (!test.DATABASE_URL) {
+  console.error('Refusing to start: .env.test has no DATABASE_URL')
+  process.exit(1)
+}
+if (local.DATABASE_URL && isSameDatabase(test.DATABASE_URL, local.DATABASE_URL)) {
+  console.error('Refusing to start: .env.test points at the .env.local database')
+  process.exit(1)
+}
+
+const blank = Object.fromEntries(
+  [
+    'KV_REST_API_URL',
+    'KV_REST_API_TOKEN',
+    'KV_REST_API_READ_ONLY_TOKEN',
+    'KV_URL',
+    'REDIS_URL',
+    'UPSTASH_REDIS_REST_URL',
+    'UPSTASH_REDIS_REST_TOKEN',
+  ].map((name) => [name, '']),
+)
+
+const child = spawn('pnpm', ['dev'], {
+  env: { ...process.env, ...test, ...blank, SERVER_URL: 'http://localhost:3000', PORT: '3000' },
+  stdio: 'inherit',
+})
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => child.kill(signal))
+}
+child.on('exit', (code) => process.exit(code ?? 0))
