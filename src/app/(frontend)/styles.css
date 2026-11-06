@@ -201,6 +201,12 @@ svg {
     cursor: pointer;
   }
 
+  button.login-secondary {
+    border: 1px solid rgb(100, 100, 100);
+    background: transparent;
+    color: inherit;
+  }
+
   button:disabled {
     opacity: 0.6;
     cursor: default;
