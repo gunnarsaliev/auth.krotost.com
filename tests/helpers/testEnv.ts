@@ -13,7 +13,7 @@ const REDIS_VARS = [
 ]
 
 const TEST_ALLOWED_ORIGINS =
-  'https://auth.krotost.com,https://auth-krotost-com.vercel.app,https://app-one-eta-three.vercel.app'
+  'https://auth.krotost.com,https://auth-krotost-com.vercel.app,http://localhost:3999'
 
 function generateTestPrivateKey(): string {
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
