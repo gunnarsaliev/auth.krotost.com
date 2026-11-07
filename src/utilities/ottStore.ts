@@ -1,5 +1,7 @@
 import { randomBytes } from 'crypto'
-import { Redis } from '@upstash/redis'
+import type { Redis } from '@upstash/redis'
+
+import { getRedis } from './redis'
 
 const OTT_TTL_SECONDS = 60
 const KEY_PREFIX = 'ott:'
@@ -64,18 +66,8 @@ function getBackend(): OttBackend {
     return backend
   }
 
-  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN
-
-  if (url && token) {
-    backend = createRedisBackend(new Redis({ url, token }))
-  } else if (process.env.NODE_ENV === 'production') {
-    throw new Error(
-      'OTT store requires Upstash Redis: set KV_REST_API_URL and KV_REST_API_TOKEN (or UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN)',
-    )
-  } else {
-    backend = createMemoryBackend()
-  }
+  const redis = getRedis()
+  backend = redis ? createRedisBackend(redis) : createMemoryBackend()
 
   return backend
 }
