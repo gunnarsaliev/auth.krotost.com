@@ -61,3 +61,27 @@ export async function findUserByEmail(payload: Payload, email: string): Promise<
   })
   return docs[0] ?? null
 }
+
+/**
+ * A completed password reset proves control of the address, so it verifies the account. If the
+ * account was unverified, someone else may have registered it and chosen its permissions and
+ * username, so those are cleared. Apps then ask permission again.
+ */
+export async function verifyAfterReset(
+  payload: Payload,
+  user: Pick<User, 'id' | '_verified'>,
+): Promise<void> {
+  if (user._verified === true) return
+
+  if (isUnverified(user)) {
+    await payload.delete({ collection: 'app-permissions', where: { user: { equals: user.id } } })
+    await payload.update({
+      collection: 'users',
+      id: user.id,
+      data: { _verified: true, username: null },
+    })
+    return
+  }
+
+  await payload.update({ collection: 'users', id: user.id, data: { _verified: true } })
+}

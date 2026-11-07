@@ -82,4 +82,10 @@ describe('/login without a session', () => {
     const { html } = await render({ redirect: FAKE_CALLBACK })
     expect(html).not.toContain('Email confirmed')
   })
+
+  it('shows the password-changed notice after a reset', async () => {
+    mocks.fake.payload.auth.mockResolvedValue({ user: null })
+    const { html } = await render({ reset: '1' })
+    expect(html).toContain('Password changed. Log in with your new password.')
+  })
 })

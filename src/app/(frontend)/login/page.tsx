@@ -8,6 +8,7 @@ import { resolveAppRedirect, UnverifiedAccountError } from '@/utilities/appGate'
 import { findAppForRedirect } from '@/utilities/apps'
 import { navigationHeaders } from '@/utilities/navigationHeaders'
 
+import { PASSWORD_RESET } from '../reset-password/messages'
 import { EMAIL_CONFIRMED } from '../verify/messages'
 import { LoginForm } from './LoginForm'
 import { CONFIRM_EMAIL_FIRST, INVALID_REDIRECT, SIGN_IN_UNAVAILABLE } from './messages'
@@ -15,9 +16,13 @@ import { CONFIRM_EMAIL_FIRST, INVALID_REDIRECT, SIGN_IN_UNAVAILABLE } from './me
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ redirect?: string | string[]; verified?: string | string[] }>
+  searchParams: Promise<{
+    redirect?: string | string[]
+    verified?: string | string[]
+    reset?: string | string[]
+  }>
 }) {
-  const { redirect: redirectParam, verified } = await searchParams
+  const { redirect: redirectParam, verified, reset } = await searchParams
   const redirectTo = typeof redirectParam === 'string' && redirectParam ? redirectParam : undefined
   const payload = await getPayload({ config })
   const app = redirectTo ? await findAppForRedirect(payload, redirectTo) : null
@@ -64,6 +69,7 @@ export default async function LoginPage({
   return (
     <div className="login">
       {verified === '1' && <p role="status">{EMAIL_CONFIRMED}</p>}
+      {reset === '1' && <p role="status">{PASSWORD_RESET}</p>}
       <LoginForm appName={app?.name} redirectTo={redirectTo} />
     </div>
   )
