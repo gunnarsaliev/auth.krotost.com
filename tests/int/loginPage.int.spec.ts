@@ -69,3 +69,17 @@ describe('/login with an existing hub session', () => {
     expect(html).toContain('Confirm your email to continue. Check your inbox for the link.')
   })
 })
+
+describe('/login without a session', () => {
+  it('shows the confirmed notice after verifying', async () => {
+    mocks.fake.payload.auth.mockResolvedValue({ user: null })
+    const { html } = await render({ redirect: FAKE_CALLBACK, verified: '1' })
+    expect(html).toContain('Email confirmed. Log in to continue.')
+  })
+
+  it('shows no notice otherwise', async () => {
+    mocks.fake.payload.auth.mockResolvedValue({ user: null })
+    const { html } = await render({ redirect: FAKE_CALLBACK })
+    expect(html).not.toContain('Email confirmed')
+  })
+})
