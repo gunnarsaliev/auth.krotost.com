@@ -194,6 +194,31 @@ describe('Allow', () => {
   })
 })
 
+describe('unverified accounts', () => {
+  it('Allow records nothing and shows the confirm-email message', async () => {
+    signedIn()
+    mocks.fake.verified.set(42, false)
+
+    const target = await allow()
+
+    expect(target).toBe(`/authorize?redirect=${encodeURIComponent(FAKE_CALLBACK)}&error=unverified`)
+    expect(mocks.fake.permissions).toHaveLength(0)
+    expect(JSON.stringify(await page(FAKE_CALLBACK, 'unverified'))).toContain(
+      'Confirm your email to continue. Check your inbox for the link.',
+    )
+  })
+
+  it('the page shows the confirm-email message and no Allow button', async () => {
+    signedIn()
+    mocks.fake.verified.set(42, null)
+
+    const rendered = JSON.stringify(await page(FAKE_CALLBACK))
+
+    expect(rendered).toContain('Confirm your email to continue. Check your inbox for the link.')
+    expect(rendered).not.toContain('Allow')
+  })
+})
+
 describe("Don't allow", () => {
   it('records nothing and returns with access_denied and no token', async () => {
     signedIn()

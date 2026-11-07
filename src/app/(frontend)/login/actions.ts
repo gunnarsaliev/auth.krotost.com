@@ -6,10 +6,15 @@ import { redirect } from 'next/navigation'
 import { getPayload } from 'payload'
 
 import type { User } from '@/payload-types'
-import { InvalidAppRedirectError, resolveAppRedirect } from '@/utilities/appGate'
+import {
+  InvalidAppRedirectError,
+  resolveAppRedirect,
+  UnverifiedAccountError,
+} from '@/utilities/appGate'
 import { findAppForRedirect } from '@/utilities/apps'
 
 import {
+  CONFIRM_EMAIL_FIRST,
   INVALID_CREDENTIALS,
   INVALID_REDIRECT,
   SIGN_IN_UNAVAILABLE,
@@ -50,6 +55,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   try {
     target = await resolveAppRedirect(payload, user, redirectParam)
   } catch (error) {
+    if (error instanceof UnverifiedAccountError) return { error: CONFIRM_EMAIL_FIRST }
     // The hub session cookie is already set, so retrying goes through the SSO path.
     return {
       error: error instanceof InvalidAppRedirectError ? INVALID_REDIRECT : SIGN_IN_UNAVAILABLE,

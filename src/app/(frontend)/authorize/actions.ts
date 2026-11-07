@@ -6,7 +6,12 @@ import { redirect } from 'next/navigation'
 import { getPayload } from 'payload'
 
 import type { User } from '@/payload-types'
-import { grantPermission, resolveAppRedirect } from '@/utilities/appGate'
+import {
+  assertVerified,
+  grantPermission,
+  resolveAppRedirect,
+  UnverifiedAccountError,
+} from '@/utilities/appGate'
 import { findAppForRedirect } from '@/utilities/apps'
 
 function text(formData: FormData, name: string): string {
@@ -29,11 +34,16 @@ export async function allowAction(formData: FormData): Promise<void> {
 
   let target: string
   try {
+    // Checked before recording, so an unverified account can't leave permission behind.
+    await assertVerified(payload, user as User)
     await grantPermission(payload, user as User, app)
     target = await resolveAppRedirect(payload, user as User, redirectParam)
   } catch (error) {
-    payload.logger.error({ err: error, msg: 'Could not record permission' })
-    target = `/authorize?redirect=${encodeURIComponent(redirectParam)}&error=unavailable`
+    const reason = error instanceof UnverifiedAccountError ? 'unverified' : 'unavailable'
+    if (reason === 'unavailable') {
+      payload.logger.error({ err: error, msg: 'Could not record permission' })
+    }
+    target = `/authorize?redirect=${encodeURIComponent(redirectParam)}&error=${reason}`
   }
 
   redirect(target)

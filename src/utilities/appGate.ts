@@ -12,6 +12,22 @@ export class InvalidAppRedirectError extends Error {
   }
 }
 
+export class UnverifiedAccountError extends Error {
+  constructor() {
+    super('Account email is not verified')
+    this.name = 'UnverifiedAccountError'
+  }
+}
+
+/**
+ * Throws unless the account's email is verified. Reads the account fresh, because the session's
+ * user object hides the flag from its owner and can outlive a change. Empty counts as unverified.
+ */
+export async function assertVerified(payload: Payload, user: Pick<User, 'id'>): Promise<void> {
+  const account = await payload.findByID({ collection: 'users', id: user.id, depth: 0 })
+  if (account?._verified !== true) throw new UnverifiedAccountError()
+}
+
 async function findPermission(
   payload: Payload,
   user: Pick<User, 'id'>,
@@ -39,6 +55,8 @@ export async function resolveAppRedirect(
 ): Promise<string> {
   const app = await findAppForRedirect(payload, redirect)
   if (!app) throw new InvalidAppRedirectError()
+
+  await assertVerified(payload, user)
 
   const permission = await findPermission(payload, user, app)
   const covered = app.scopes.every((scope) => permission?.scopes.includes(scope))

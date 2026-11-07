@@ -1,7 +1,12 @@
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { grantPermission, InvalidAppRedirectError, resolveAppRedirect } from '@/utilities/appGate'
+import {
+  grantPermission,
+  InvalidAppRedirectError,
+  resolveAppRedirect,
+  UnverifiedAccountError,
+} from '@/utilities/appGate'
 import { verifyCentralToken } from '@/utilities/jwt'
 import { consumeOtt } from '@/utilities/ottStore'
 import config from '@/payload.config'
@@ -50,7 +55,9 @@ describe('permission gate', () => {
         username: 'gate_spec_person',
         password: 'app-gate-spec-password',
         roles: ['user'],
+        _verified: true,
       },
+      disableVerificationEmail: true,
     })
     app = await payload.create({
       collection: 'apps',
@@ -146,7 +153,13 @@ describe('permission gate', () => {
   it('omits username for an account that has none', async () => {
     const older = await payload.create({
       collection: 'users',
-      data: { email: `older${DOMAIN}`, password: 'app-gate-spec-password', roles: ['user'] },
+      data: {
+        email: `older${DOMAIN}`,
+        password: 'app-gate-spec-password',
+        roles: ['user'],
+        _verified: true,
+      },
+      disableVerificationEmail: true,
     })
     await grantPermission(payload, older, app)
 
@@ -173,5 +186,67 @@ describe('permission gate', () => {
     await Promise.all([grantPermission(payload, user, app), grantPermission(payload, user, app)])
 
     expect((await rows()).docs).toHaveLength(1)
+  })
+
+  describe('email verification', () => {
+    async function account(name: string, verified: boolean | null) {
+      const created = await payload.create({
+        collection: 'users',
+        data: { email: `${name}${DOMAIN}`, password: 'app-gate-spec-password', roles: ['user'] },
+        disableVerificationEmail: true,
+      })
+      if (verified !== false) {
+        await payload.db.updateOne({
+          collection: 'users',
+          id: created.id,
+          data: { _verified: verified },
+          returning: false,
+        })
+      }
+      return payload.findByID({ collection: 'users', id: created.id })
+    }
+
+    it('refuses an account with _verified false', async () => {
+      const unverified = await account('unverified', false)
+      await grantPermission(payload, unverified, app)
+
+      await expect(resolveAppRedirect(payload, unverified, CALLBACK)).rejects.toBeInstanceOf(
+        UnverifiedAccountError,
+      )
+    })
+
+    it('refuses a signed-in user whose flag is empty', async () => {
+      const legacy = await account('legacy', null)
+      await grantPermission(payload, legacy, app)
+
+      await expect(resolveAppRedirect(payload, legacy, CALLBACK)).rejects.toBeInstanceOf(
+        UnverifiedAccountError,
+      )
+    })
+
+    it('reads the flag from the database, not the session user', async () => {
+      const unverified = await account('claims-verified', false)
+      await grantPermission(payload, unverified, app)
+
+      await expect(
+        resolveAppRedirect(payload, { ...unverified, _verified: true }, CALLBACK),
+      ).rejects.toBeInstanceOf(UnverifiedAccountError)
+    })
+
+    it('still issues a token for a verified account', async () => {
+      const verified = await account('verified', true)
+      await grantPermission(payload, verified, app)
+
+      const target = new URL(await resolveAppRedirect(payload, verified, CALLBACK))
+      expect(target.searchParams.get('token')).toMatch(/^ott_/)
+    })
+
+    it('still sends invalid redirects to InvalidAppRedirectError first', async () => {
+      const unverified = await account('bad-redirect', false)
+
+      await expect(
+        resolveAppRedirect(payload, unverified, 'https://not-registered.test/callback'),
+      ).rejects.toBeInstanceOf(InvalidAppRedirectError)
+    })
   })
 })

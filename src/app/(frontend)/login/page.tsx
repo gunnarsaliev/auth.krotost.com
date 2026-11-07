@@ -4,12 +4,12 @@ import { redirect } from 'next/navigation'
 import { getPayload } from 'payload'
 import React from 'react'
 
-import { resolveAppRedirect } from '@/utilities/appGate'
+import { resolveAppRedirect, UnverifiedAccountError } from '@/utilities/appGate'
 import { findAppForRedirect } from '@/utilities/apps'
 import { navigationHeaders } from '@/utilities/navigationHeaders'
 
 import { LoginForm } from './LoginForm'
-import { INVALID_REDIRECT, SIGN_IN_UNAVAILABLE } from './messages'
+import { CONFIRM_EMAIL_FIRST, INVALID_REDIRECT, SIGN_IN_UNAVAILABLE } from './messages'
 
 export default async function LoginPage({
   searchParams,
@@ -41,10 +41,12 @@ export default async function LoginPage({
 
   if (user && redirectTo) {
     let target: string | undefined
+    let error = SIGN_IN_UNAVAILABLE
     try {
       target = await resolveAppRedirect(payload, user, redirectTo)
-    } catch {
-      payload.logger.error('Could not complete SSO login')
+    } catch (cause) {
+      if (cause instanceof UnverifiedAccountError) error = CONFIRM_EMAIL_FIRST
+      else payload.logger.error('Could not complete SSO login')
     }
 
     if (target) {
@@ -53,7 +55,7 @@ export default async function LoginPage({
 
     return (
       <div className="login">
-        <LoginForm appName={app?.name} error={SIGN_IN_UNAVAILABLE} redirectTo={redirectTo} />
+        <LoginForm appName={app?.name} error={error} redirectTo={redirectTo} />
       </div>
     )
   }

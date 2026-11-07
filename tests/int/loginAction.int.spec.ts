@@ -180,4 +180,19 @@ describe('loginAction', () => {
     expect(state).toEqual({ error: 'Sign-in is temporarily unavailable, please try again.' })
     expect(redirectedTo).toBeUndefined()
   })
+
+  it('tells a signed-in but unconfirmed account to confirm, without a token', async () => {
+    hasPermission()
+    mocks.fake.verified.set(42, null)
+    mocks.login.mockResolvedValue({ user, token: 'payload-session-token' })
+
+    const { state, redirectedTo } = await runAction({
+      email: 'person@example.com',
+      password: 'pw',
+      redirect: APP_CALLBACK,
+    })
+
+    expect(redirectedTo).toBeUndefined()
+    expect(state).toEqual({ error: 'Confirm your email to continue. Check your inbox for the link.' })
+  })
 })

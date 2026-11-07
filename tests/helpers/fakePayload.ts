@@ -20,11 +20,17 @@ export function createFakePayload() {
   const permissions: Row[] = []
   const createUser = vi.fn()
   const failPermissionWrites = { value: false }
+  // Accounts are verified unless a spec says otherwise.
+  const verified = new Map<number, boolean | null>()
 
   const payload = {
     logger: { error: vi.fn() },
     auth: vi.fn(async (): Promise<{ user: unknown }> => ({ user: null })),
     count: vi.fn(async () => ({ totalDocs: 1 })),
+    findByID: vi.fn(async ({ id }: { collection: string; id: number }) => ({
+      id,
+      _verified: verified.has(id) ? verified.get(id) : true,
+    })),
     find: vi.fn(async ({ collection, where }: { collection: string; where: never }) => {
       if (collection === 'apps') {
         const origin = (where as Record<string, { equals: string }>)['origins.origin'].equals
@@ -46,5 +52,5 @@ export function createFakePayload() {
     }),
   }
 
-  return { payload, permissions, createUser, failPermissionWrites }
+  return { payload, permissions, createUser, failPermissionWrites, verified }
 }
