@@ -9,6 +9,7 @@ import { Users } from './collections/Users'
 import { AppPermissions } from './collections/AppPermissions'
 import { Apps } from './collections/Apps'
 import { Media } from './collections/Media'
+import { createEmailAdapter } from './email/adapter'
 import { exchangeEndpoint } from './endpoints/exchange'
 import { getAllowedOrigins } from './utilities/allowedOrigins'
 
@@ -24,6 +25,7 @@ export default buildConfig({
   },
   collections: [Users, Media, Apps, AppPermissions],
   editor: lexicalEditor(),
+  email: createEmailAdapter(),
   secret: process.env.PAYLOAD_SECRET || '',
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),

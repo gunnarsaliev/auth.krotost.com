@@ -55,6 +55,8 @@ export default defineConfig({
       KV_REST_API_TOKEN: '',
       UPSTASH_REDIS_REST_URL: '',
       UPSTASH_REDIS_REST_TOKEN: '',
+      RESEND_API_KEY: '',
+      EMAIL_CAPTURE_DIR: process.env.EMAIL_CAPTURE_DIR ?? '',
     },
   },
 })

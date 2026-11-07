@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from 'crypto'
 import { existsSync, readFileSync } from 'fs'
+import os from 'os'
 import path from 'path'
 import { config, parse } from 'dotenv'
 
@@ -55,6 +56,10 @@ export function loadTestEnv(): void {
   for (const name of REDIS_VARS) {
     delete process.env[name]
   }
+
+  // Tests must never send real email: the hub captures emails, and e2e reads them from here.
+  delete process.env.RESEND_API_KEY
+  process.env.EMAIL_CAPTURE_DIR ||= path.join(os.tmpdir(), 'krotost-e2e-emails')
 
   // In development the hub only allows itself on port 3000 by default.
   const hubOrigin = `http://localhost:${process.env.E2E_HUB_PORT ?? '3000'}`

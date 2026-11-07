@@ -8,3 +8,15 @@ export function isSameDatabase(a, b) {
     return true
   }
 }
+
+/** Blanked when running the hub against .env.test, so it never reaches real Redis or sends real email. */
+export const BLANKED_VARS = [
+  'KV_REST_API_URL',
+  'KV_REST_API_TOKEN',
+  'KV_REST_API_READ_ONLY_TOKEN',
+  'KV_URL',
+  'REDIS_URL',
+  'UPSTASH_REDIS_REST_URL',
+  'UPSTASH_REDIS_REST_TOKEN',
+  'RESEND_API_KEY',
+]

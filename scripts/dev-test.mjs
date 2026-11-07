@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs'
 
 import { parse } from 'dotenv'
 
-import { isSameDatabase } from './devTestEnv.mjs'
+import { BLANKED_VARS, isSameDatabase } from './devTestEnv.mjs'
 
 const read = (file) => (existsSync(file) ? parse(readFileSync(file)) : {})
 const test = read('.env.test')
@@ -25,17 +25,7 @@ if (!test.CENTRAL_AUTH_PRIVATE_KEY && !process.env.CENTRAL_AUTH_PRIVATE_KEY) {
   process.exit(1)
 }
 
-const blank = Object.fromEntries(
-  [
-    'KV_REST_API_URL',
-    'KV_REST_API_TOKEN',
-    'KV_REST_API_READ_ONLY_TOKEN',
-    'KV_URL',
-    'REDIS_URL',
-    'UPSTASH_REDIS_REST_URL',
-    'UPSTASH_REDIS_REST_TOKEN',
-  ].map((name) => [name, '']),
-)
+const blank = Object.fromEntries(BLANKED_VARS.map((name) => [name, '']))
 
 const child = spawn('pnpm', ['dev'], {
   env: { ...process.env, ...test, ...blank, SERVER_URL: 'http://localhost:3000', PORT: '3000' },

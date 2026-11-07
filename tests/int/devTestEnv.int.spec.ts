@@ -14,3 +14,12 @@ describe('isSameDatabase', () => {
     expect(isSameDatabase(a, b)).toBe(want)
   })
 })
+
+describe('BLANKED_VARS', () => {
+  it('keeps dev:test away from real Redis and Resend', async () => {
+    const { BLANKED_VARS } = await import('../../scripts/devTestEnv.mjs')
+    expect(BLANKED_VARS).toEqual(
+      expect.arrayContaining(['RESEND_API_KEY', 'KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL']),
+    )
+  })
+})
