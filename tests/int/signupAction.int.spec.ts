@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createFakePayload, FAKE_APP, FAKE_CALLBACK } from '../helpers/fakePayload'
+import {
+  createFakePayload,
+  FAKE_APP,
+  FAKE_CALLBACK,
+  type FakeAccount,
+} from '../helpers/fakePayload'
 
 const mocks = vi.hoisted(() => {
   class RedirectSignal extends Error {
@@ -25,6 +30,24 @@ vi.mock('payload', () => ({ getPayload: vi.fn(async () => mocks.fake.payload) })
 
 const CALLBACK = FAKE_CALLBACK
 const user = { id: 42, email: 'person@example.com', roles: ['user'] }
+const HOUR = 60 * 60 * 1000
+const PENDING =
+  'This email is waiting to be verified. Check your inbox, or reset your password to take it over.'
+
+function holder(fields: Partial<FakeAccount> & { ageMs?: number }): FakeAccount {
+  const { ageMs = HOUR, ...rest } = fields
+  const account: FakeAccount = {
+    id: 77,
+    email: 'person@example.com',
+    username: 'someone_else',
+    roles: ['user'],
+    _verified: false,
+    createdAt: new Date(Date.now() - ageMs).toISOString(),
+    ...rest,
+  }
+  mocks.fake.accounts.push(account)
+  return account
+}
 const valid = {
   email: 'person@example.com',
   username: 'person_1',
@@ -73,9 +96,12 @@ afterEach(() => {
 })
 
 describe('signupAction', () => {
-  it('creates a regular user, signs them in and redirects with a single-use token', async () => {
-    const { redirectedTo } = await run(valid)
+  it('creates the account, sends a verification email, and does not sign in', async () => {
+    const { state, redirectedTo } = await run(valid)
 
+    expect(redirectedTo).toBeUndefined()
+    expect(state?.checkEmail).toEqual({ email: 'person@example.com', redirect: CALLBACK })
+    expect(mocks.login).not.toHaveBeenCalled()
     expect(mocks.fake.payload.create.mock.calls[0][0]).toMatchObject({
       collection: 'users',
       data: {
@@ -84,13 +110,17 @@ describe('signupAction', () => {
         password: 'long-enough-password',
         roles: ['user'],
       },
+      disableVerificationEmail: true,
     })
-    expect(mocks.login).toHaveBeenCalledWith(
-      expect.objectContaining({ email: 'person@example.com', password: 'long-enough-password' }),
-    )
-    const url = new URL(redirectedTo as string)
-    expect(url.origin + url.pathname).toBe(CALLBACK)
-    expect(url.searchParams.get('token')).toMatch(/^ott_/)
+    const [message] = mocks.fake.payload.sendEmail.mock.calls[0] as unknown as [{ to: string; text: string }]
+    expect(message.to).toBe('person@example.com')
+    expect(message.text).toContain(`redirect=${encodeURIComponent(CALLBACK)}`)
+  })
+
+  it('stores the email trimmed and in lower case', async () => {
+    await run({ ...valid, email: '  Person@Example.COM ' })
+
+    expect(mocks.fake.payload.create.mock.calls[0][0].data.email).toBe('person@example.com')
   })
 
   it('ignores roles sent in the form', async () => {
@@ -105,10 +135,13 @@ describe('signupAction', () => {
     expect(mocks.fake.payload.create.mock.calls[0][0].data.username).toBe('person_1')
   })
 
-  it('goes to the hub home page when there is no redirect', async () => {
+  it('shows check-your-email without an app when there is no redirect', async () => {
     const { redirect: _omit, ...fields } = valid
 
-    expect((await run(fields)).redirectedTo).toBe('/')
+    const { state } = await run(fields)
+
+    expect(state?.checkEmail).toEqual({ email: 'person@example.com' })
+    expect(mocks.fake.permissions).toHaveLength(0)
   })
 
   it('refuses a redirect outside the allowed origins without creating an account', async () => {
@@ -147,13 +180,12 @@ describe('signupAction', () => {
     expect(mocks.fake.payload.create).not.toHaveBeenCalled()
   })
 
-  it('records permission for the app, with no permission screen', async () => {
-    const { redirectedTo } = await run(valid)
+  it('records permission for the app at sign-up', async () => {
+    await run(valid)
 
     expect(mocks.fake.permissions).toMatchObject([
       { user: 42, app: FAKE_APP.id, scopes: FAKE_APP.scopes },
     ])
-    expect(new URL(redirectedTo as string).searchParams.get('token')).toMatch(/^ott_/)
   })
 
   it('refuses an allowed origin that is not a registered app', async () => {
@@ -166,13 +198,81 @@ describe('signupAction', () => {
     expect(mocks.fake.payload.create).not.toHaveBeenCalled()
   })
 
-  it('goes to the permission screen if recording permission fails after the account exists', async () => {
+  it('still shows check-your-email if recording permission fails, and logs', async () => {
     mocks.fake.failPermissionWrites.value = true
 
-    const { state, redirectedTo } = await run(valid)
+    const { state } = await run(valid)
 
-    expect(state).toBeUndefined()
-    expect(redirectedTo).toBe(`/authorize?redirect=${encodeURIComponent(CALLBACK)}`)
+    expect(state?.checkEmail).toEqual({ email: 'person@example.com', redirect: CALLBACK })
+    expect(mocks.fake.payload.logger.error).toHaveBeenCalled()
+  })
+
+  it('still shows check-your-email when sending fails', async () => {
+    mocks.fake.payload.sendEmail.mockRejectedValue(new Error('Resend down'))
+
+    const { state } = await run(valid)
+
+    expect(state?.checkEmail).toEqual({ email: 'person@example.com', redirect: CALLBACK })
+    expect(state?.error).toBeUndefined()
+    expect(mocks.fake.payload.logger.error).toHaveBeenCalled()
+  })
+
+  it('an unverified holder under 24h gets PENDING_VERIFICATION and keeps its password', async () => {
+    holder({ ageMs: 23 * HOUR })
+
+    const { state } = await run(valid)
+
+    expect(state?.error).toBe(PENDING)
+    expect(state?.resetHref).toBe('/forgot-password')
+    expect(mocks.fake.payload.create).not.toHaveBeenCalled()
+    expect(mocks.fake.payload.delete).not.toHaveBeenCalled()
+    expect(mocks.fake.payload.update).not.toHaveBeenCalled()
+  })
+
+  it('an unverified holder over 24h is deleted with its permissions, then the new account is created', async () => {
+    holder({ ageMs: 25 * HOUR })
+    mocks.fake.permissions.push({ id: 9, user: 77, app: FAKE_APP.id, scopes: ['email'] })
+
+    const { state } = await run(valid)
+
+    expect(mocks.fake.payload.delete).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'users', id: 77 }),
+    )
+    expect(mocks.fake.permissions.some((row) => row.user === 77)).toBe(false)
+    expect(state?.checkEmail).toBeTruthy()
+  })
+
+  it('an expired unverified holder of only the username is deleted too', async () => {
+    holder({ email: 'other@example.com', username: 'person_1', ageMs: 25 * HOUR })
+
+    const { state } = await run(valid)
+
+    expect(mocks.fake.payload.delete).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'users', id: 77 }),
+    )
+    expect(state?.checkEmail).toBeTruthy()
+  })
+
+  it('finds an unverified holder regardless of case', async () => {
+    holder({ ageMs: HOUR })
+
+    const { state } = await run({ ...valid, email: 'Person@Example.com ' })
+
+    expect(state?.error).toBe(PENDING)
+  })
+
+  it.each([
+    ['an empty flag', { _verified: null }],
+    ['a role beyond user', { roles: ['user', 'admin'] }],
+    ['a verified account', { _verified: true }],
+  ])('never deletes a holder with %s', async (_name, change) => {
+    holder({ ageMs: 25 * HOUR, ...change })
+    mocks.fake.createUser.mockRejectedValue(uniqueError('email'))
+
+    const { state } = await run(valid)
+
+    expect(mocks.fake.payload.delete).not.toHaveBeenCalled()
+    expect(state?.error).toBe('You already have a Krotost account. Log in to use it with App Two.')
   })
 
   it('asks a person with an existing email to log in, naming the app', async () => {
@@ -210,13 +310,5 @@ describe('signupAction', () => {
     const { state } = await run(valid)
 
     expect(state?.error).toBe('Sign-up is temporarily unavailable, please try again.')
-  })
-
-  it('sends the user to sign in if the account was created but sign-in failed', async () => {
-    mocks.login.mockRejectedValue(new Error('nope'))
-
-    const { redirectedTo } = await run(valid)
-
-    expect(redirectedTo).toBe(`/login?redirect=${encodeURIComponent(CALLBACK)}`)
   })
 })

@@ -2,11 +2,26 @@
 
 import { useActionState } from 'react'
 
+import { ResendForm } from '../verify/ResendForm'
 import { signupAction } from './actions'
 import type { SignupState } from './messages'
 
 export function SignupForm({ appName, redirectTo }: { appName?: string; redirectTo?: string }) {
   const [state, formAction, pending] = useActionState<SignupState, FormData>(signupAction, {})
+
+  if (state.checkEmail) {
+    return (
+      <div className="login-form">
+        <h1>Check your email</h1>
+        <p>
+          We sent a link to <strong>{state.checkEmail.email}</strong>. Open it to confirm your
+          email. The link works for 24 hours.
+        </p>
+        <p>Didn&apos;t get it? Check your spam folder, or send a new one.</p>
+        <ResendForm email={state.checkEmail.email} redirectTo={state.checkEmail.redirect} />
+      </div>
+    )
+  }
 
   return (
     <form action={formAction} className="login-form">
@@ -14,6 +29,7 @@ export function SignupForm({ appName, redirectTo }: { appName?: string; redirect
       {state.error && (
         <p className="login-error" role="alert">
           {state.error} {state.loginHref && <a href={state.loginHref}>Log in</a>}
+          {state.resetHref && <a href={state.resetHref}>Reset password</a>}
         </p>
       )}
       <label>
