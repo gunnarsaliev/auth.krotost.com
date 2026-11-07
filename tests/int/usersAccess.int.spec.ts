@@ -1,5 +1,8 @@
-import { getPayload, type Payload } from 'payload'
+import { GRAPHQL_POST } from '@payloadcms/next/routes'
+import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+
+import { capturedEmails, clearCapturedEmails } from '@/email/capture'
 
 import { Media } from '@/collections/Media'
 import { Users } from '@/collections/Users'
@@ -21,7 +24,8 @@ async function removeSpecUsers() {
 async function seed(name: string, roles: User['roles']) {
   const doc = await payload.create({
     collection: 'users',
-    data: { email: `${name}${DOMAIN}`, password: PASSWORD, roles },
+    data: { email: `${name}${DOMAIN}`, password: PASSWORD, roles, _verified: true },
+    disableVerificationEmail: true,
   })
   return { ...doc, collection: 'users' as const }
 }
@@ -152,5 +156,140 @@ describe('Users access rules', () => {
     } as never)
 
     expect(data.roles).toEqual(['user'])
+  })
+
+  describe('email verification', () => {
+    async function fresh(name: string) {
+      const doc = await payload.create({
+        collection: 'users',
+        data: { email: `${name}${DOMAIN}`, password: PASSWORD, roles: ['user'] },
+      })
+      return { ...doc, collection: 'users' as const }
+    }
+
+    async function storedToken(id: number): Promise<string> {
+      const row = await payload.db.findOne<User>({
+        collection: 'users',
+        where: { id: { equals: id } },
+      })
+      return row?._verificationToken as string
+    }
+
+    it('stops a user from verifying themselves', async () => {
+      const user = await fresh('self-verify')
+      await payload.update({
+        collection: 'users',
+        id: user.id,
+        data: { _verified: true },
+        overrideAccess: false,
+        user,
+      })
+
+      expect((await payload.findByID({ collection: 'users', id: user.id }))._verified).toBe(false)
+    })
+
+    it('hides the flag from the user themselves', async () => {
+      const found = await payload.findByID({
+        collection: 'users',
+        id: member.id,
+        overrideAccess: false,
+        user: member,
+      })
+
+      expect(found._verified).toBeUndefined()
+    })
+
+    it('lets a hub admin mark an account verified', async () => {
+      const user = await fresh('admin-verifies')
+      await payload.update({
+        collection: 'users',
+        id: user.id,
+        data: { _verified: true },
+        overrideAccess: false,
+        user: admin,
+      })
+
+      expect((await payload.findByID({ collection: 'users', id: user.id }))._verified).toBe(true)
+    })
+
+    it('stops a user changing their own email', async () => {
+      await payload.update({
+        collection: 'users',
+        id: member.id,
+        data: { email: `changed${DOMAIN}` },
+        overrideAccess: false,
+        user: member,
+      })
+
+      expect((await payload.findByID({ collection: 'users', id: member.id })).email).toBe(
+        member.email,
+      )
+    })
+
+    it('lets a hub admin change an email', async () => {
+      const user = await fresh('admin-renames')
+      await payload.update({
+        collection: 'users',
+        id: user.id,
+        data: { email: `renamed${DOMAIN}` },
+        overrideAccess: false,
+        user: admin,
+      })
+
+      expect((await payload.findByID({ collection: 'users', id: user.id })).email).toBe(
+        `renamed${DOMAIN}`,
+      )
+    })
+
+    it('keeps the email field unique and required', () => {
+      const email = payload.collections.users.config.fields.find(
+        (field) => 'name' in field && field.name === 'email',
+      ) as { unique?: boolean; required?: boolean }
+
+      expect(email.unique).toBe(true)
+      expect(email.required).toBe(true)
+    })
+
+    it('closes Payload’s public verify route', async () => {
+      const user = await fresh('rest-verify')
+      const token = await storedToken(user.id)
+      expect(token).toBeTruthy()
+
+      const response = await handleEndpoints({
+        config: payload.config,
+        request: new Request(`http://localhost:3000/api/users/verify/${token}`, {
+          method: 'POST',
+        }),
+      })
+
+      expect(response.status).toBe(403)
+      expect((await payload.findByID({ collection: 'users', id: user.id }))._verified).toBe(false)
+    })
+
+    it('has no verifyEmail GraphQL mutation for users', async () => {
+      const user = await fresh('graphql-verify')
+      const token = await storedToken(user.id)
+
+      const response = await GRAPHQL_POST(config)(
+        new Request('http://localhost:3000/api/graphql', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: `mutation { verifyEmailUser(token: "${token}") }` }),
+        }),
+      )
+      const body = await response.json()
+
+      expect(JSON.stringify(body.errors)).toMatch(/verifyEmailUser/)
+      expect((await payload.findByID({ collection: 'users', id: user.id }))._verified).toBe(false)
+    })
+
+    it('sends the hub’s own email when an account is created', async () => {
+      clearCapturedEmails()
+      await fresh('gets-email')
+
+      const [email] = capturedEmails().filter((sent) => sent.to === `gets-email${DOMAIN}`)
+      expect(email.subject).toBe('Confirm your Krotost email')
+      expect(email.html).toContain(`${process.env.SERVER_URL ?? ''}/verify?token=`)
+    })
   })
 })

@@ -25,10 +25,11 @@ export async function seedTestUser({
     },
   })
 
-  // Create fresh test user
+  // Create a fresh, already-verified test user. Sign-up itself isn't under test here.
   await payload.create({
     collection: 'users',
-    data: { ...testUser, roles },
+    data: { ...testUser, roles, _verified: true },
+    disableVerificationEmail: true,
   })
 }
 

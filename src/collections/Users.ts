@@ -5,6 +5,7 @@ import type {
 } from 'payload'
 
 import { adminOnly, selfOrAdmin } from '@/access/roles'
+import { resetEmail, resetLink, verificationEmail, verifyLink } from '@/email/templates'
 import { INVALID_USERNAME, isValidUsername } from '@/utilities/username'
 
 // The first account is created at /admin and must be able to get back in, because the
@@ -32,6 +33,29 @@ export const Users: CollectionConfig = {
   },
   auth: {
     tokenExpiration: 7200,
+    // Payload refuses login when _verified is false. The hub's gate also requires exactly true.
+    verify: {
+      generateEmailSubject: () => verificationEmail('').subject,
+      generateEmailHTML: ({ token }) => verificationEmail(verifyLink(token)).html,
+    },
+    forgotPassword: {
+      expiration: 60 * 60 * 1000,
+      generateEmailSubject: () => resetEmail('').subject,
+      generateEmailHTML: (args) => resetEmail(resetLink(args?.token ?? '')).html,
+    },
+  },
+  // Payload's own verify route has no time limit, so the hub's /verify page is the only way in.
+  // Custom endpoints are matched before Payload's.
+  endpoints: [
+    {
+      path: '/verify/:id',
+      method: 'post',
+      handler: () => Response.json({ success: false, error: 'Not found' }, { status: 403 }),
+    },
+  ],
+  // Nothing uses GraphQL writes on accounts, and they include Payload's unlimited verifyEmail.
+  graphQL: {
+    disableMutations: true,
   },
   // Anyone can register, so a signed-in user must not get Payload's default of full access.
   access: {
@@ -47,7 +71,25 @@ export const Users: CollectionConfig = {
     beforeDelete: [removePermissions],
   },
   fields: [
-    // Email added by default
+    // Merged into Payload's email field. Ordinary users can't change their email: an unverified
+    // change would undo the proof, and there's no account page to confirm a new one.
+    {
+      name: 'email',
+      type: 'email',
+      access: {
+        update: adminOnly,
+      },
+    },
+    // Merged into Payload's verified flag, whose default lets any signed-in user set it.
+    {
+      name: '_verified',
+      type: 'checkbox',
+      access: {
+        read: adminOnly,
+        create: adminOnly,
+        update: adminOnly,
+      },
+    },
     {
       // Optional in the schema so accounts created before usernames existed stay valid.
       // Public sign-up requires it.
