@@ -5,4 +5,8 @@ export const SIGN_IN_UNAVAILABLE = 'Sign-in is temporarily unavailable, please t
 
 export interface LoginState {
   error?: string
+  /** An unconfirmed account inside its window: the form offers to resend the link. */
+  resendEmail?: string
+  /** An unconfirmed account past its window: the form links to sign-up. */
+  signupHref?: string
 }

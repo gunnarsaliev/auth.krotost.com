@@ -27,7 +27,10 @@ const mocks = vi.hoisted(() => {
 vi.mock('@payloadcms/next/auth', () => ({ login: mocks.login }))
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }))
 vi.mock('@payload-config', () => ({ default: Promise.resolve({}) }))
-vi.mock('payload', () => ({ getPayload: vi.fn(async () => mocks.fake.payload) }))
+vi.mock('payload', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('payload')>()),
+  getPayload: vi.fn(async () => mocks.fake.payload),
+}))
 
 const APP_CALLBACK = FAKE_CALLBACK
 const user = { id: 42, email: 'person@example.com', roles: ['user'] }
@@ -194,5 +197,60 @@ describe('loginAction', () => {
 
     expect(redirectedTo).toBeUndefined()
     expect(state).toEqual({ error: 'Confirm your email to continue. Check your inbox for the link.' })
+  })
+
+  describe('unverified accounts', () => {
+    const HOUR = 60 * 60 * 1000
+
+    async function unverifiedLogin(ageMs: number) {
+      const { UnverifiedEmail } = await import('payload')
+      mocks.fake.accounts.push({
+        id: 42,
+        email: 'person@example.com',
+        roles: ['user'],
+        _verified: false,
+        createdAt: new Date(Date.now() - ageMs).toISOString(),
+      })
+      mocks.login.mockRejectedValue(new UnverifiedEmail({ t: undefined as never }))
+      return runAction({ email: 'Person@Example.com', password: 'right', redirect: APP_CALLBACK })
+    }
+
+    it('right password, unverified, inside the window → CONFIRM_EMAIL_FIRST with resend', async () => {
+      const { state } = await unverifiedLogin(HOUR)
+
+      expect(state).toEqual({
+        error: 'Confirm your email to continue. Check your inbox for the link.',
+        resendEmail: 'person@example.com',
+      })
+    })
+
+    it('right password, unverified, past the window → WINDOW_ENDED with sign-up link', async () => {
+      const { state } = await unverifiedLogin(25 * HOUR)
+
+      expect(state).toEqual({
+        error: 'This account wasn’t confirmed within 24 hours. Register again to continue.',
+        signupHref: `/signup?redirect=${encodeURIComponent(APP_CALLBACK)}`,
+      })
+    })
+
+    it('wrong password on an unverified account → INVALID_CREDENTIALS', async () => {
+      const { AuthenticationError } = await import('payload')
+      mocks.fake.accounts.push({
+        id: 42,
+        email: 'person@example.com',
+        roles: ['user'],
+        _verified: false,
+        createdAt: new Date().toISOString(),
+      })
+      mocks.login.mockRejectedValue(new AuthenticationError())
+
+      const { state } = await runAction({
+        email: 'person@example.com',
+        password: 'wrong',
+        redirect: APP_CALLBACK,
+      })
+
+      expect(state).toEqual({ error: 'Invalid email or password' })
+    })
   })
 })

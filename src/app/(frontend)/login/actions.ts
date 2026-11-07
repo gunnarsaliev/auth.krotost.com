@@ -3,7 +3,7 @@
 import config from '@payload-config'
 import { login } from '@payloadcms/next/auth'
 import { redirect } from 'next/navigation'
-import { getPayload } from 'payload'
+import { getPayload, UnverifiedEmail } from 'payload'
 
 import type { User } from '@/payload-types'
 import {
@@ -12,6 +12,9 @@ import {
   UnverifiedAccountError,
 } from '@/utilities/appGate'
 import { findAppForRedirect } from '@/utilities/apps'
+import { findUserByEmail, withinWindow } from '@/utilities/verification'
+
+import { WINDOW_ENDED } from '../verify/messages'
 
 import {
   CONFIRM_EMAIL_FIRST,
@@ -42,7 +45,18 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     // Sets the payload-token session cookie on success.
     const result = await login({ collection: 'users', config, email, password })
     user = result.user as User
-  } catch {
+  } catch (error) {
+    // Payload checks the password before the verified flag, so only the right password gets here.
+    if (error instanceof UnverifiedEmail) {
+      const account = await findUserByEmail(payload, email)
+      if (account && !withinWindow(account)) {
+        const signupHref = hasRedirect
+          ? `/signup?redirect=${encodeURIComponent(redirectParam)}`
+          : '/signup'
+        return { error: WINDOW_ENDED, signupHref }
+      }
+      return { error: CONFIRM_EMAIL_FIRST, resendEmail: account?.email }
+    }
     // Wrong password, unknown email and locked accounts all get the same message.
     return { error: INVALID_CREDENTIALS }
   }
