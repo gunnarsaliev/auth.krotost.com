@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test'
 import { getPayload } from 'payload'
 
 import config from '../../src/payload.config.js'
+import { registerAndConfirm } from '../helpers/emails'
 import { HUB } from '../helpers/hub'
 import { removeApp, seedApp } from '../helpers/seedApp'
 import { startStubApp } from '../helpers/stubApp'
@@ -23,11 +24,11 @@ const hubPage = (path: string, origin: string) =>
 async function register(page: Page, origin: string) {
   counter += 1
   const unique = `${Date.now()}_${counter}`
-  await page.goto(hubPage('signup', origin))
-  await page.fill('input[name="email"]', `person_${unique}${DOMAIN}`)
-  await page.fill('input[name="username"]', `cross_${unique}`)
-  await page.fill('input[name="password"]', PASSWORD)
-  await page.click('button[type="submit"]')
+  await registerAndConfirm(page, hubPage('signup', origin), {
+    email: `person_${unique}${DOMAIN}`,
+    username: `cross_${unique}`,
+    password: PASSWORD,
+  })
   await page.waitForURL((url) => url.origin === origin)
 }
 

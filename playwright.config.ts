@@ -23,6 +23,8 @@ export default defineConfig({
   workers: 1,
   /* The test database can be remote, and a flow makes many round trips. */
   timeout: 120000,
+  /* Each page step can take several round trips to a remote test database. */
+  expect: { timeout: 15000 },
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: 'html',
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */

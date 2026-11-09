@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test'
 import { getPayload } from 'payload'
 
 import config from '../../src/payload.config.js'
+import { registerAndConfirm } from '../helpers/emails'
 import { HUB } from '../helpers/hub'
 import { removeApp, seedApp } from '../helpers/seedApp'
 import { startStubApp } from '../helpers/stubApp'
@@ -35,11 +36,7 @@ function identity() {
 
 async function register(page: Page, app: { port: number }) {
   const who = identity()
-  await page.goto(signupUrl(app))
-  await page.fill('input[name="email"]', who.email)
-  await page.fill('input[name="username"]', who.username)
-  await page.fill('input[name="password"]', PASSWORD)
-  await page.click('button[type="submit"]')
+  await registerAndConfirm(page, signupUrl(app), { ...who, password: PASSWORD })
   return who
 }
 
