@@ -3,6 +3,7 @@ import { getPayload, handleEndpoints, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { capturedEmails, clearCapturedEmails } from '@/email/capture'
+import { __resetSendLimitsForTests } from '@/utilities/sendLimit'
 
 import { Media } from '@/collections/Media'
 import { Users } from '@/collections/Users'
@@ -281,6 +282,36 @@ describe('Users access rules', () => {
 
       expect(JSON.stringify(body.errors)).toMatch(/verifyEmailUser/)
       expect((await payload.findByID({ collection: 'users', id: user.id }))._verified).toBe(false)
+    })
+
+    it('applies the hub’s sending limit to Payload’s REST forgot-password route', async () => {
+      const user = await fresh('rest-forgot')
+      clearCapturedEmails()
+      __resetSendLimitsForTests()
+
+      const post = () =>
+        handleEndpoints({
+          config: payload.config,
+          request: new Request('http://localhost:3000/api/users/forgot-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: user.email.toUpperCase() }),
+          }),
+        })
+      const first = await post()
+      // Payload's own minimum interval is 15 s; the hub allows one a minute.
+      await payload.db.updateOne({
+        collection: 'users',
+        id: user.id,
+        data: { resetPasswordRequestedAt: null },
+        returning: false,
+      })
+      const second = await post()
+
+      expect(first.status).toBe(200)
+      expect(second.status).toBe(200)
+      expect(await second.json()).toEqual(await first.clone().json())
+      expect(capturedEmails().filter((sent) => sent.to === user.email)).toHaveLength(1)
     })
 
     it('sends the hub’s own email when an account is created', async () => {

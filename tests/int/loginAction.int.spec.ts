@@ -184,7 +184,8 @@ describe('loginAction', () => {
     expect(redirectedTo).toBeUndefined()
   })
 
-  it('tells a signed-in but unconfirmed account to confirm, without a token', async () => {
+  it('points an account from before verification to a password reset, without a token', async () => {
+    // Payload's login only refuses _verified === false, so an empty flag gets this far.
     hasPermission()
     mocks.fake.verified.set(42, null)
     mocks.login.mockResolvedValue({ user, token: 'payload-session-token' })
@@ -196,7 +197,10 @@ describe('loginAction', () => {
     })
 
     expect(redirectedTo).toBeUndefined()
-    expect(state).toEqual({ error: 'Confirm your email to continue. Check your inbox for the link.' })
+    expect(state).toEqual({
+      error: 'Your email hasn’t been confirmed yet. Reset your password to confirm it.',
+      resetHref: '/forgot-password',
+    })
   })
 
   describe('unverified accounts', () => {

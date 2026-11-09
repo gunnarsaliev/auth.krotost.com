@@ -17,6 +17,7 @@ import { findUserByEmail, withinWindow } from '@/utilities/verification'
 import { WINDOW_ENDED } from '../verify/messages'
 
 import {
+  CONFIRM_BY_RESET,
   CONFIRM_EMAIL_FIRST,
   INVALID_CREDENTIALS,
   INVALID_REDIRECT,
@@ -69,7 +70,11 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   try {
     target = await resolveAppRedirect(payload, user, redirectParam)
   } catch (error) {
-    if (error instanceof UnverifiedAccountError) return { error: CONFIRM_EMAIL_FIRST }
+    if (error instanceof UnverifiedAccountError) {
+      return error.needsReset
+        ? { error: CONFIRM_BY_RESET, resetHref: '/forgot-password' }
+        : { error: CONFIRM_EMAIL_FIRST }
+    }
     // The hub session cookie is already set, so retrying goes through the SSO path.
     return {
       error: error instanceof InvalidAppRedirectError ? INVALID_REDIRECT : SIGN_IN_UNAVAILABLE,

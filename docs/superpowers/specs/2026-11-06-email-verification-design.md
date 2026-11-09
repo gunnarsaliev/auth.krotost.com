@@ -103,8 +103,8 @@ If every account is deleted, the next visitor to `/admin` becomes the first admi
 1. The owner creates a Resend account and verifies a sending domain with DNS records. The sender is `no-reply@krotost.com` unless they prefer another. (designer's call)
 2. Add `RESEND_API_KEY` and `EMAIL_FROM` to Vercel. This can be done through the Vercel Marketplace if Resend is offered there for this account.
 3. Rehearse on a Neon branch of the real database, as was done for the permissions project, including sending a real email to the owner from a preview.
-4. Migrate and deploy, together with or after the permissions project. Each real migration and deploy needs the owner's separate approval.
-5. Delete the dummy accounts, keeping the owner's admin, with approval.
+4. Migrate, and in the same step mark the owner's admin verified, before deploying. Payload gives no session to an account whose flag is empty, so without this the owner can't stay logged in to `/admin`. Then deploy, together with or after the permissions project. Each real migration and deploy needs the owner's separate approval.
+5. Delete the dummy accounts, keeping the owner's admin, with approval. Accounts left with an empty flag are told to reset their password, which confirms the email.
 
 ## Left to the builder
 

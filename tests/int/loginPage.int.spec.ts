@@ -62,6 +62,8 @@ describe('/login with an existing hub session', () => {
     expect(new URL(redirectedTo as string).searchParams.get('token')).toMatch(/^ott_/)
   })
 
+  // Defence in depth: Payload's session check already drops sessions whose flag isn't truthy,
+  // so in practice this branch is reached only if that ever changes.
   it('asks an unconfirmed account to confirm and issues no token', async () => {
     mocks.fake.verified.set(42, false)
     const { html, redirectedTo } = await render({ redirect: FAKE_CALLBACK })

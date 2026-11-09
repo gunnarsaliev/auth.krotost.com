@@ -24,6 +24,7 @@ export function LoginForm({
         {state.error && (
           <p className="login-error" role="alert">
             {state.error} {state.signupHref && <a href={state.signupHref}>Create an account</a>}
+            {state.resetHref && <a href={state.resetHref}>Reset password</a>}
           </p>
         )}
         <label>

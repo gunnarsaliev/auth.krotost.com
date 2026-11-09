@@ -1,3 +1,4 @@
+import { addDataAndFileToRequest, headersWithCors } from 'payload'
 import type {
   CollectionBeforeChangeHook,
   CollectionBeforeDeleteHook,
@@ -6,6 +7,7 @@ import type {
 
 import { adminOnly, selfOrAdmin } from '@/access/roles'
 import { resetEmail, resetLink, verificationEmail, verifyLink } from '@/email/templates'
+import { allowEmailSend } from '@/utilities/sendLimit'
 import { INVALID_USERNAME, isValidUsername } from '@/utilities/username'
 
 // The first account is created at /admin and must be able to get back in, because the
@@ -51,6 +53,30 @@ export const Users: CollectionConfig = {
       path: '/verify/:id',
       method: 'post',
       handler: () => Response.json({ success: false, error: 'Not found' }, { status: 403 }),
+    },
+    // Payload's own route only waits 15 seconds between requests. This one applies the hub's
+    // limits, and answers the same way whether or not an email was sent. The admin panel's
+    // forgot-password page uses it too.
+    {
+      path: '/forgot-password',
+      method: 'post',
+      handler: async (req) => {
+        await addDataAndFileToRequest(req)
+        const email = typeof req.data?.email === 'string' ? req.data.email.trim().toLowerCase() : ''
+
+        if (email && (await allowEmailSend(email))) {
+          try {
+            await req.payload.forgotPassword({ collection: 'users', data: { email }, req })
+          } catch (error) {
+            req.payload.logger.error({ err: error, msg: 'Could not send password reset email' })
+          }
+        }
+
+        return Response.json(
+          { message: req.t('general:success') },
+          { headers: headersWithCors({ headers: new Headers(), req }), status: 200 },
+        )
+      },
     },
   ],
   // Nothing uses GraphQL writes on accounts, and they include Payload's unlimited verifyEmail.

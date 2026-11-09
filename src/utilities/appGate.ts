@@ -13,9 +13,16 @@ export class InvalidAppRedirectError extends Error {
 }
 
 export class UnverifiedAccountError extends Error {
-  constructor() {
+  /**
+   * True for accounts from before verification (empty flag). They were never sent a link and
+   * resend won't send one, so a password reset is how they confirm.
+   */
+  readonly needsReset: boolean
+
+  constructor(flag: boolean | null | undefined = false) {
     super('Account email is not verified')
     this.name = 'UnverifiedAccountError'
+    this.needsReset = flag !== false
   }
 }
 
@@ -25,7 +32,7 @@ export class UnverifiedAccountError extends Error {
  */
 export async function assertVerified(payload: Payload, user: Pick<User, 'id'>): Promise<void> {
   const account = await payload.findByID({ collection: 'users', id: user.id, depth: 0 })
-  if (account?._verified !== true) throw new UnverifiedAccountError()
+  if (account?._verified !== true) throw new UnverifiedAccountError(account?._verified)
 }
 
 async function findPermission(
