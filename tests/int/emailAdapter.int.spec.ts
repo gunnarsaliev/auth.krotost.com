@@ -52,7 +52,7 @@ describe('createEmailAdapter', () => {
     }
   })
 
-  it('uses EMAIL_FROM, defaulting to no-reply@krotost.com', () => {
+  it('uses EMAIL_FROM, defaulting to office@mail.krotost.com', () => {
     const fallback = createEmailAdapter(env({ NODE_ENV: 'test' }))({ payload: fakePayload })
     const custom = createEmailAdapter(env({ NODE_ENV: 'test', EMAIL_FROM: 'hi@krotost.com' }))({
       payload: fakePayload,
@@ -60,7 +60,7 @@ describe('createEmailAdapter', () => {
     const resend = createEmailAdapter(
       env({ NODE_ENV: 'production', RESEND_API_KEY: 're_x', EMAIL_FROM: 'hi@krotost.com' }),
     )({ payload: fakePayload })
-    expect(fallback.defaultFromAddress).toBe('no-reply@krotost.com')
+    expect(fallback.defaultFromAddress).toBe('office@mail.krotost.com')
     expect(fallback.defaultFromName).toBe('Krotost')
     expect(custom.defaultFromAddress).toBe('hi@krotost.com')
     expect(resend.defaultFromAddress).toBe('hi@krotost.com')

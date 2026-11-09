@@ -3,7 +3,7 @@ import type { EmailAdapter } from 'payload'
 
 import { captureAdapter } from './capture'
 
-const DEFAULT_FROM = 'no-reply@krotost.com'
+const DEFAULT_FROM = 'office@mail.krotost.com'
 const FROM_NAME = 'Krotost'
 
 /**
