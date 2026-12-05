@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => {
     logoutOperation: vi.fn(),
     deleteCookie: vi.fn(),
     logError: vi.fn(),
+    count: vi.fn(),
     redirect: vi.fn((url: string) => {
       throw new RedirectSignal(url)
     }),
@@ -30,6 +31,7 @@ vi.mock('payload', () => ({
   logoutOperation: mocks.logoutOperation,
   getPayload: vi.fn(async () => ({
     auth: mocks.auth,
+    count: mocks.count,
     collections: { users: { slug: 'users' } },
     config: { cookiePrefix: 'payload' },
     logger: { error: mocks.logError },
@@ -61,6 +63,8 @@ beforeEach(() => {
   mocks.deleteCookie.mockClear()
   mocks.logError.mockClear()
   mocks.redirect.mockClear()
+  mocks.count.mockReset()
+  mocks.count.mockResolvedValue({ totalDocs: 0 })
 })
 
 afterEach(() => {
@@ -109,5 +113,31 @@ describe('GET /logout', () => {
   it('falls back to /login for a disallowed redirect', async () => {
     expect(await runLogout('?redirect=' + encodeURIComponent('https://evil.com/'))).toBe('/login')
     expect(mocks.deleteCookie).toHaveBeenCalledWith('payload-token')
+  })
+
+  it("returns to a mobile app's registered redirect URI", async () => {
+    mocks.count.mockResolvedValue({ totalDocs: 1 })
+
+    expect(await runLogout('?redirect=' + encodeURIComponent('krotostone://signed-out'))).toBe(
+      'krotostone://signed-out',
+    )
+    expect(mocks.count).toHaveBeenCalledWith({
+      collection: 'apps',
+      where: { 'origins.origin': { equals: 'krotostone://signed-out' } },
+    })
+    expect(mocks.deleteCookie).toHaveBeenCalledWith('payload-token')
+  })
+
+  it('falls back to /login for an unregistered mobile URI', async () => {
+    expect(await runLogout('?redirect=' + encodeURIComponent('otherapp://callback'))).toBe('/login')
+  })
+
+  it('falls back to /login when the registration check fails', async () => {
+    mocks.count.mockRejectedValue(new Error('database down'))
+
+    expect(await runLogout('?redirect=' + encodeURIComponent('krotostone://signed-out'))).toBe(
+      '/login',
+    )
+    expect(mocks.logError).toHaveBeenCalled()
   })
 })

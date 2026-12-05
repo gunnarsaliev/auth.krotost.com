@@ -2,9 +2,12 @@ import type { CollectionBeforeDeleteHook, CollectionConfig } from 'payload'
 
 import { adminOnly } from '@/access/roles'
 
+import { isNativeRedirectUri } from '@/utilities/redirects'
+
 import { SCOPES } from './AppPermissions'
 
-const EXACT_ORIGIN = 'Enter an exact origin, like https://app.example.com, with no path.'
+const EXACT_ORIGIN =
+  'Enter an exact origin, like https://app.example.com, with no path, or a mobile redirect URI, like myapp://callback.'
 
 function isExactOrigin(value: unknown): boolean {
   if (typeof value !== 'string') return false
@@ -61,7 +64,9 @@ export const Apps: CollectionConfig = {
         const origins = ((rows as { origin?: unknown }[] | null) ?? []).map((row) => row.origin)
 
         if (origins.length === 0) return 'At least one origin is required.'
-        if (!origins.every(isExactOrigin)) return EXACT_ORIGIN
+        if (!origins.every((value) => isExactOrigin(value) || isNativeRedirectUri(value))) {
+          return EXACT_ORIGIN
+        }
 
         const { totalDocs } = await req.payload.count({
           req,
@@ -79,6 +84,10 @@ export const Apps: CollectionConfig = {
           name: 'origin',
           type: 'text',
           required: true,
+          admin: {
+            description:
+              'A web origin (https://app.example.com), or a mobile app redirect URI (myapp://callback). Mobile apps must use PKCE.',
+          },
         },
       ],
     },

@@ -9,6 +9,8 @@ const KEY_PREFIX = 'ott:'
 export interface OttPayload {
   userId: number
   centralJwt: string
+  /** S256 PKCE challenge: when set, the exchange needs the matching code_verifier. */
+  codeChallenge?: string
 }
 
 interface OttBackend {
@@ -54,7 +56,8 @@ function createMemoryBackend(): OttBackend {
         return null
       }
 
-      return { userId: entry.userId, centralJwt: entry.centralJwt }
+      const { expiresAt: _expiresAt, ...payload } = entry
+      return payload
     },
   }
 }

@@ -75,4 +75,30 @@ describe('issueRedirect', () => {
     })
     expect(await consumeOtt(token)).toBeNull()
   })
+
+  it('keeps a PKCE challenge with the token and takes it off a native redirect', async () => {
+    const challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
+    const target = new URL(
+      await issueRedirect(
+        user,
+        app,
+        `krotostone://callback?code_challenge=${challenge}&code_challenge_method=S256`,
+      ),
+    )
+
+    expect(target.href.startsWith('krotostone://callback?token=ott_')).toBe(true)
+    expect(target.searchParams.has('code_challenge')).toBe(false)
+    expect(target.searchParams.has('code_challenge_method')).toBe(false)
+    const stored = await consumeOtt(target.searchParams.get('token')!)
+    expect(stored?.codeChallenge).toBe(challenge)
+  })
+
+  it('stores no challenge for a redirect without one', async () => {
+    const target = new URL(
+      await issueRedirect(user, app, 'https://app-one-eta-three.vercel.app/callback'),
+    )
+
+    const stored = await consumeOtt(target.searchParams.get('token')!)
+    expect(stored).not.toHaveProperty('codeChallenge')
+  })
 })

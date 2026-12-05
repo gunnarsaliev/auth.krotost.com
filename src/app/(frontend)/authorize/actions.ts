@@ -57,6 +57,8 @@ export async function denyAction(formData: FormData): Promise<void> {
 
   const target = new URL(redirectParam)
   target.searchParams.delete('token')
+  target.searchParams.delete('code_challenge')
+  target.searchParams.delete('code_challenge_method')
   target.searchParams.set('error', 'access_denied')
 
   redirect(target.toString())

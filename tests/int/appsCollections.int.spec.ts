@@ -249,5 +249,48 @@ describe('apps and app-permissions', () => {
 
       expect(await findAppForRedirect(payload, value)).toBeNull()
     })
+
+    describe('a mobile app', () => {
+      const challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
+      const uri = 'apps-spec-native://callback'
+
+      it('can register a redirect URI next to its web origin', async () => {
+        const app = await payload.create({
+          collection: 'apps',
+          data: appData({ origins: [{ origin: 'https://apps-spec-web.test' }, { origin: uri }] }),
+        })
+
+        expect(app.origins.map((row) => row.origin)).toEqual(['https://apps-spec-web.test', uri])
+      })
+
+      it('cannot register a URI with a query or a web path', async () => {
+        for (const origin of [`${uri}?x=1`, 'https://apps-spec-web.test/callback']) {
+          await expect(
+            payload.create({ collection: 'apps', data: appData({ origins: [{ origin }] }) }),
+          ).rejects.toThrow()
+        }
+      })
+
+      it('is found by its exact URI when the redirect carries PKCE', async () => {
+        const app = await payload.create({
+          collection: 'apps',
+          data: appData({ origins: [{ origin: uri }] }),
+        })
+
+        const found = await findAppForRedirect(payload, `${uri}?code_challenge=${challenge}`)
+
+        expect(found?.id).toBe(app.id)
+      })
+
+      it.each([
+        ['without PKCE', uri],
+        ['with another path', `apps-spec-native://other?code_challenge=${challenge}`],
+        ['with another scheme', `apps-spec-evil://callback?code_challenge=${challenge}`],
+      ])('is not found %s', async (_label, redirect) => {
+        await payload.create({ collection: 'apps', data: appData({ origins: [{ origin: uri }] }) })
+
+        expect(await findAppForRedirect(payload, redirect)).toBeNull()
+      })
+    })
   })
 })

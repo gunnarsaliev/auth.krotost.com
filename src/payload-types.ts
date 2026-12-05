@@ -179,6 +179,9 @@ export interface App {
   name: string;
   slug: string;
   origins: {
+    /**
+     * A web origin (https://app.example.com), or a mobile app redirect URI (myapp://callback). Mobile apps must use PKCE.
+     */
     origin: string;
     id?: string | null;
   }[];
